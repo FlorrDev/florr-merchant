@@ -323,3 +323,170 @@
   renderVault();
 })();
 </script>
+<!-- CHUNK 4: YELLOW STAR (7744) & SEPARATE THEME DASHBOARD -->
+<script id="baked-theme" type="application/json">{"name":"Garden Classic","bg":""}</script>
+<script>
+(function() {
+  const PASS = '7744';
+  const STORAGE_KEY = 'florr_merchant_theme';
+
+  // Build password prompt + full-screen Admin Dashboard page
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="star-pw-screen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:99;align-items:center;justify-content:center;">
+      <div style="background:#1c2520;border:2px solid #ffd60a;border-radius:16px;padding:22px;width:min(320px,90vw);text-align:center;">
+        <div style="font-size:28px;color:#ffd60a;">★</div>
+        <h3 style="margin:6px 0;">Theme Admin</h3>
+        <input id="star-pw-input" type="password" placeholder="Password" style="width:100%;padding:10px;margin:10px 0;border-radius:8px;border:1px solid #555;background:#111;color:#fff;text-align:center;font-size:16px;" />
+        <div id="star-pw-msg" style="color:#ff6b6b;font-size:12px;min-height:16px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;justify-content:center;">
+          <button id="star-pw-cancel" class="sell-btn" style="background:#444;">Cancel</button>
+          <button id="star-pw-go" class="sell-btn">Enter</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="admin-dashboard-page" style="display:none;min-height:100vh;background:#121715;padding:24px;">
+      <div style="max-width:680px;margin:0 auto;background:#1b221f;border:2px solid #ffd60a;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:18px;">
+          <h2 style="color:#ffd60a;">★ Shop Theme Dashboard</h2>
+          <button id="admin-back-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+        </div>
+
+        <label style="display:block;font-size:13px;font-weight:bold;color:#ffd60a;margin-bottom:6px;">Theme Name</label>
+        <input id="dash-theme-name" type="text" placeholder="e.g. Winter Wonderland" style="width:100%;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:16px;" />
+
+        <label style="display:block;font-size:13px;font-weight:bold;color:#ffd60a;margin-bottom:6px;">Upload Background Picture</label>
+        <input id="dash-bg-upload" type="file" accept="image/*" style="width:100%;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:16px;" />
+
+        <div id="dash-preview" style="height:160px;border-radius:12px;border:2px dashed rgba(255,255,255,0.25);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;margin-bottom:18px;">
+          <span id="dash-preview-text" style="background:rgba(0,0,0,0.65);padding:6px 14px;border-radius:8px;font-weight:bold;">Preview</span>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="dash-save-btn" class="sell-btn">Save & Apply Now</button>
+          <button id="dash-download-btn" class="sell-btn" style="background:#7b2cbf;">⬇ Download Updated index.html (For All Users)</button>
+          <button id="dash-reset-btn" class="sell-btn" style="background:#9b2226;">Reset Default</button>
+        </div>
+        <p style="font-size:12px;opacity:0.8;margin-top:14px;line-height:1.4;">
+          Tip: Click <b>Download Updated index.html</b> and upload it to GitHub whenever you want all players to see your new holiday background!
+        </p>
+      </div>
+    </div>
+  `);
+
+  const baked = JSON.parse(document.getElementById('baked-theme').textContent);
+  let theme = { ...baked };
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) theme = JSON.parse(saved);
+  } catch (e) {}
+
+  function applyTheme(t) {
+    const tag = document.getElementById('theme-name');
+    if (tag) tag.textContent = t.name || 'Garden Classic';
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+    document.body.style.backgroundImage = t.bg
+      ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${t.bg}")`
+      : 'none';
+  }
+  applyTheme(theme);
+
+  const header = document.querySelector('header');
+  const main = document.querySelector('.main');
+  const pwScreen = document.getElementById('star-pw-screen');
+  const pwInput = document.getElementById('star-pw-input');
+  const dashPage = document.getElementById('admin-dashboard-page');
+  let draft = { ...theme };
+
+  function updatePreview() {
+    const name = document.getElementById('dash-theme-name').value.trim() || 'Garden Classic';
+    draft.name = name;
+    document.getElementById('dash-preview-text').textContent = name;
+    const prev = document.getElementById('dash-preview');
+    prev.style.backgroundImage = draft.bg ? `url("${draft.bg}")` : 'none';
+  }
+
+  document.getElementById('yellow-star').onclick = () => {
+    pwInput.value = '';
+    document.getElementById('star-pw-msg').textContent = '';
+    pwScreen.style.display = 'flex';
+    pwInput.focus();
+  };
+
+  document.getElementById('star-pw-cancel').onclick = () => pwScreen.style.display = 'none';
+
+  function tryUnlock() {
+    if (pwInput.value.trim() === PASS) {
+      pwScreen.style.display = 'none';
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      dashPage.style.display = 'block';
+      draft = { ...theme };
+      document.getElementById('dash-theme-name').value = draft.name || '';
+      updatePreview();
+    } else {
+      document.getElementById('star-pw-msg').textContent = 'Wrong password';
+      pwInput.value = '';
+    }
+  }
+
+  document.getElementById('star-pw-go').onclick = tryUnlock;
+  pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+
+  document.getElementById('dash-theme-name').addEventListener('input', updatePreview);
+
+  document.getElementById('dash-bg-upload').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => { draft.bg = ev.target.result; updatePreview(); };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('dash-save-btn').onclick = () => {
+    theme = { ...draft };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
+    applyTheme(theme);
+    alert('Theme applied!');
+  };
+
+  document.getElementById('dash-reset-btn').onclick = () => {
+    draft = { name: 'Garden Classic', bg: '' };
+    theme = { ...draft };
+    localStorage.removeItem(STORAGE_KEY);
+    document.getElementById('dash-theme-name').value = theme.name;
+    document.getElementById('dash-bg-upload').value = '';
+    applyTheme(theme);
+    updatePreview();
+  };
+
+  document.getElementById('admin-back-btn').onclick = () => {
+    dashPage.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+  };
+
+  document.getElementById('dash-download-btn').onclick = () => {
+    theme = { ...draft };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
+    applyTheme(theme);
+
+    const clone = document.documentElement.cloneNode(true);
+    const cHeader = clone.querySelector('header');
+    const cMain = clone.querySelector('.main');
+    if (cHeader) cHeader.style.display = 'flex';
+    if (cMain) cMain.style.display = 'grid';
+    clone.querySelector('#admin-dashboard-page').style.display = 'none';
+    clone.querySelector('#star-pw-screen').style.display = 'none';
+    clone.querySelector('#baked-theme').textContent = JSON.stringify(theme);
+
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'index.html';
+    a.click();
+  };
+})();
+</script>
