@@ -661,19 +661,19 @@
   updateAccountUI();
 })();
 </script>
-<!-- CHUNK 6 FIXED: FULL-SCREEN PETAL SHOP WITH 9 RARITY TABS -->
+<!-- CHUNK 6 WORKING: FULL-SCREEN PETAL SHOP WITH 9 RARITY TABS -->
 <script>
 (function() {
-  const SHOP_PRICES =;
+  const SHOP_PRICES = new Array(5, 10, 25, 60, 100, 125, 150, 200, 500);
 
-  const ALL_FLORR_PETALS = [
+  const ALL_FLORR_PETALS = new Array(
     'Basic', 'Rose', 'Stinger', 'Rock', 'Leaf', 'Faster', 'Cactus', 'Wing',
     'Missile', 'Bubble', 'Dandelion', 'Pollen', 'Peas', 'Grapes', 'Honey',
     'Iris', 'Web', 'Bone', 'Egg', 'Salt', 'Rice', 'Corn', 'Heavy',
     'Yin Yang', 'Yucca', 'Lotus', 'Magnet', 'Pincer', 'Clover', 'Stick',
     'Soil', 'Fangs', 'Third Eye', 'Antennae', 'Powder', 'Starfish', 'Pearl',
     'Jelly', 'Lightning', 'Claw', 'Shell', 'Sponge', 'Orange', 'Poo', 'Relic'
-  ];
+  );
 
   if (typeof PETAL_NAMES !== 'undefined' && Array.isArray(PETAL_NAMES)) {
     ALL_FLORR_PETALS.forEach(p => {
