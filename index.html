@@ -1,1 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Florr Merchant</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+  body {
+    min-height: 100vh;
+    background: #1c8c52;
+    color: #fff;
+  }
 
+  /* Top Bar */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 22px;
+    background: rgba(0, 0, 0, 0.35);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.15);
+  }
+  .left-head { display: flex; align-items: center; gap: 10px; }
+  .theme-tag {
+    background: rgba(255, 214, 10, 0.2);
+    border: 1px solid #ffd60a;
+    color: #ffd60a;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .right-head { display: flex; align-items: center; gap: 14px; }
+  .stars {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-weight: bold;
+  }
+  #yellow-star {
+    background: none;
+    border: none;
+    color: #ffd60a;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  /* Main 2-Column Layout */
+  .main {
+    max-width: 1000px;
+    margin: 24px auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 720px) { .main { grid-template-columns: 1fr; } }
+
+  .box {
+    background: rgba(20, 28, 24, 0.85);
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 16px;
+    padding: 16px;
+    min-height: 360px;
+  }
+  .box h2 {
+    font-size: 17px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  .placeholder {
+    opacity: 0.6;
+    font-size: 14px;
+    padding-top: 20px;
+    text-align: center;
+  }
+
+
+  .order-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    border: 2px solid #7eef6d;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .sell-btn {
+    background: #d4a017;
+    color: #fff;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .sell-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+ 
+
+</style>
+</head>
+<body>
+
+  <header>
+    <div class="left-head">
+      <h1>🌼 Florr Merchant</h1>
+      <span class="theme-tag" id="theme-name">Garden Classic</span>
+    </div>
+    <div class="right-head">
+      <div class="stars">⭐ <span id="star-count">150</span></div>
+      <button id="yellow-star" title="Theme Admin">★</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="box">
+      <h2>🛒 Customers</h2>
+      <div id="customer-list"></div>
+    </div>
+
+    <div class="box">
+      <h2>🎒 Petal Vault & Crafting</h2>
+      <p class="placeholder">Your petals & 5→1 craft buttons will appear here in Chunk 3</p>
+    </div>
+  </div>
+
+<script>
+  const RARITIES = [
+    { name: 'Common',    color: '#7eef6d', value: 10 },
+    { name: 'Unusual',   color: '#ffe65d', value: 35 },
+    { name: 'Rare',      color: '#4d52e3', value: 140 },
+    { name: 'Epic',      color: '#861fde', value: 750 },
+    { name: 'Legendary', color: '#de1f1f', value: 4500 },
+    { name: 'Mythic',    color: '#1fdbde', value: 32000 },
+    { name: 'Ultra',     color: '#ff2b75', value: 250000 },
+    { name: 'Super',     color: '#2bffa3', value: 2500000 },
+    { name: 'Eternal',   color: '#ffffff', value: 50000000 }
+  ];
+
+  const PETAL_NAMES = ['Basic', 'Rose', 'Stinger', 'Rock', 'Leaf', 'Faster', 'Cactus'];
+  const CUSTOMERS = ['🌻 Sunny Flower', '🐝 Scout Bee', '🐞 Friendly Bug', '🐜 Ant Miner'];
+
+  let stars = 150;
+  let inventory = { 'Basic:0': 5, 'Rose:0': 5, 'Stinger:0': 3 };
+  let orders = [];
+
+  function makeOrder() {
+    const customer = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+    const petal = PETAL_NAMES[Math.floor(Math.random() * PETAL_NAMES.length)];
+    const rarity = 0;
+    const qty = 2 + Math.floor(Math.random() * 2);
+    const reward = RARITIES[rarity].value * qty + 15;
+    return { customer, petal, rarity, qty, reward };
+  }
+
+  function renderCustomers() {
+    document.getElementById('star-count').textContent = stars;
+    const list = document.getElementById('customer-list');
+    list.innerHTML = '';
+
+    orders.forEach((ord, index) => {
+      const rar = RARITIES[ord.rarity];
+      const key = `${ord.petal}:${ord.rarity}`;
+      const owned = inventory[key] || 0;
+      const canSell = owned >= ord.qty;
+
+      const card = document.createElement('div');
+      card.className = 'order-card';
+      card.style.borderColor = rar.color;
+      card.innerHTML = `
+        <div>
+          <div style="font-size:12px; opacity:0.8;">${ord.customer}</div>
+          <div style="font-weight:bold; margin:3px 0;">
+            Wants: <span style="color:${rar.color}">${ord.qty}x ${rar.name} ${ord.petal}</span>
+          </div>
+          <div style="font-size:12px;">You have: <b>${owned}</b></div>
+        </div>
+        <button class="sell-btn" ${canSell ? '' : 'disabled'} onclick="sellOrder(${index})">
+          Sell (+${ord.reward}⭐)
+        </button>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  function sellOrder(index) {
+    const ord = orders[index];
+    const key = `${ord.petal}:${ord.rarity}`;
+    if ((inventory[key] || 0) < ord.qty) return;
+
+    inventory[key] -= ord.qty;
+    stars += ord.reward;
+    orders[index] = makeOrder();
+    renderCustomers();
+  }
+
+  orders = [makeOrder(), makeOrder(), makeOrder()];
+  renderCustomers();
+</script>
+</body>
+</html>
+<script>
+(function() {
+  // 1. Add missing styles automatically
+  const style = document.createElement('style');
+  style.textContent = `
+    .btn-craft { background: #7b2cbf; width: 100%; margin-top: 6px; padding: 6px; font-size: 12px; }
+    .crates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    #status-log { margin-top: 10px; background: rgba(0,0,0,0.45); padding: 10px; border-radius: 10px; font-size: 13px; }
+    .vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+    .petal-card { background: rgba(0,0,0,0.45); border: 2px solid #7eef6d; border-radius: 12px; padding: 10px; text-align: center; }
+  `;
+  document.head.appendChild(style);
+
+  // 2. Add crate buttons under customer list if not already there
+  const custList = document.getElementById('customer-list');
+  if (custList && !document.getElementById('status-log')) {
+    custList.insertAdjacentHTML('afterend', `
+      <div class="crates">
+        <button class="sell-btn" onclick="buyCrate(5, 0, 40)">📦 5x Common (40⭐)</button>
+        <button class="sell-btn" onclick="buyCrate(15, 0, 105)">📦 15x Common (105⭐)</button>
+        <button class="sell-btn" onclick="buyCrate(5, 1, 180)">✨ 5x Unusual (180⭐)</button>
+        <button class="sell-btn" style="background:#5a189a;" onclick="buyCrate(5, 2, 700)">💎 5x Rare (700⭐)</button>
+      </div>
+      <div id="status-log">Welcome! Sell petals, buy crates, and craft up to Eternal!</div>
+    `);
+  }
+
+  // 3. Replace placeholder in right box with the Petal Vault
+  const placeholder = document.querySelector('.placeholder');
+  if (placeholder) {
+    placeholder.outerHTML = `<div class="vault-grid" id="vault-grid"></div>`;
+  }
+
+  // 4. Add real Florr crafting & crate logic
+  const CRAFT_ODDS = [0.64, 0.32, 0.16, 0.08, 0.04, 0.02, 0.01, 0.001, 0];
+
+  window.setLog = function(msg) {
+    const el = document.getElementById('status-log');
+    if (el) el.innerHTML = msg;
+  };
+
+  window.buyCrate = function(amount, rarity, cost) {
+    if (stars < cost) { setLog('Not enough Stars!'); return; }
+    stars -= cost;
+    for (let i = 0; i < amount; i++) {
+      const petal = PETAL_NAMES[Math.floor(Math.random() * PETAL_NAMES.length)];
+      const key = `${petal}:${rarity}`;
+      inventory[key] = (inventory[key] || 0) + 1;
+    }
+    setLog(`Opened <b>${amount}x ${RARITIES[rarity].name}</b> petals!`);
+    renderCustomers();
+    renderVault();
+  };
+
+  window.renderVault = function() {
+    const grid = document.getElementById('vault-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    Object.entries(inventory)
+      .filter(([, count]) => count > 0)
+      .forEach(([key, count]) => {
+        const [petal, r] = key.split(':');
+        const rarity = Number(r);
+        const rar = RARITIES[rarity];
+        const nextRar = RARITIES[rarity + 1];
+        const pct = nextRar ? (CRAFT_ODDS[rarity] * 100) + '%' : 'MAX';
+
+        const card = document.createElement('div');
+        card.className = 'petal-card';
+        card.style.borderColor = rar.color;
+        card.innerHTML = `
+          <div><b>${petal}</b></div>
+          <div style="color:${rar.color}; font-size:12px;">${rar.name}</div>
+          <div style="font-size:12px; margin-top:4px;">Owned: <b>${count}</b></div>
+          ${nextRar ? `<button class="sell-btn btn-craft" ${count >= 5 ? '' : 'disabled'} onclick="craft('${petal}', ${rarity})">Craft (${pct})</button>` : ''}
+        `;
+        grid.appendChild(card);
+      });
+  };
+
+  window.craft = function(petal, rarity) {
+    const key = `${petal}:${rarity}`;
+    if ((inventory[key] || 0) < 5) return;
+    const chance = CRAFT_ODDS[rarity];
+    if (Math.random() < chance) {
+      inventory[key] -= 5;
+      const nextKey = `${petal}:${rarity + 1}`;
+      inventory[nextKey] = (inventory[nextKey] || 0) + 1;
+      setLog(`🎉 Crafted 1x <b>${RARITIES[rarity + 1].name} ${petal}</b>!`);
+    } else {
+      const lost = 1 + Math.floor(Math.random() * 4);
+      inventory[key] -= lost;
+      setLog(`💥 Craft failed (${chance * 100}%) — Lost <b>${lost}x</b> ${RARITIES[rarity].name} ${petal}.`);
+    }
+    renderCustomers();
+    renderVault();
+  };
+
+  // Connect selling to vault refresh & allow higher rarity orders as you play
+  let sales = 0;
+  const origMakeOrder = makeOrder;
+  makeOrder = function() {
+    const ord = origMakeOrder();
+    const maxR = Math.min(7, Math.floor(sales / 4));
+    ord.rarity = Math.floor(Math.random() * (maxR + 1));
+    ord.qty = ord.rarity === 0 ? (2 + Math.floor(Math.random() * 2)) : 1;
+    ord.reward = Math.round(RARITIES[ord.rarity].value * ord.qty * 1.5);
+    return ord;
+  };
+
+  const origSell = sellOrder;
+  sellOrder = function(i) {
+    sales++;
+    origSell(i);
+    renderVault();
+  };
+
+  renderVault();
+})();
+</script>
