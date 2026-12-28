@@ -490,3 +490,175 @@
   };
 })();
 </script>
+<!-- CHUNK 5: USERNAME & PASSWORD ACCOUNTS + AUTO-SAVE -->
+<script>
+(function() {
+  const ACCOUNTS_KEY = 'florr_merchant_accounts_v1';
+  const CURRENT_KEY = 'florr_merchant_active_user_v1';
+
+  // 1. Add Account pill next to the Stars in the top bar
+  const rightHead = document.querySelector('.right-head');
+  const yellowStar = document.getElementById('yellow-star');
+  if (rightHead && yellowStar) {
+    const accBtn = document.createElement('button');
+    accBtn.id = 'acc-trigger-btn';
+    accBtn.className = 'sell-btn';
+    accBtn.style.cssText = 'background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.25);padding:6px 11px;font-size:13px;';
+    accBtn.textContent = '👤 Log In / Sign Up';
+    rightHead.insertBefore(accBtn, yellowStar);
+  }
+
+  // 2. Add Login / Sign Up Modal
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="acc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:98;align-items:center;justify-content:center;">
+      <div style="background:#1c2520;border:2px solid #7eef6d;border-radius:16px;padding:22px;width:min(340px,92vw);text-align:center;">
+        <h3 id="acc-modal-title" style="margin-bottom:4px;">👤 Merchant Account</h3>
+        <p id="acc-modal-sub" style="font-size:12px;opacity:0.8;margin-bottom:12px;">Log in or create an account to save progress</p>
+        <input id="acc-user" type="text" placeholder="Username" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #555;background:#111;color:#fff;" />
+        <input id="acc-pass" type="password" placeholder="Password" style="width:100%;padding:10px;margin-bottom:8px;border-radius:8px;border:1px solid #555;background:#111;color:#fff;" />
+        <div id="acc-msg" style="color:#ff6b6b;font-size:12px;min-height:16px;margin-bottom:10px;"></div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button id="acc-login-btn" class="sell-btn">Log In</button>
+          <button id="acc-signup-btn" class="sell-btn" style="background:#2d6a4f;">Create Account</button>
+          <button id="acc-logout-btn" class="sell-btn" style="background:#9b2226;display:none;">Log Out</button>
+          <button id="acc-close-btn" class="sell-btn" style="background:#444;">Close</button>
+        </div>
+      </div>
+    </div>
+  `);
+
+  function getAccounts() {
+    try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+
+  function saveAccounts(accs) {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accs));
+  }
+
+  let currentUser = localStorage.getItem(CURRENT_KEY) || null;
+
+  function saveCurrentProgress() {
+    if (!currentUser) return;
+    const accs = getAccounts();
+    if (!accs[currentUser]) return;
+    accs[currentUser].data = {
+      stars: stars,
+      inventory: { ...inventory },
+      orders: JSON.parse(JSON.stringify(orders))
+    };
+    saveAccounts(accs);
+  }
+
+  function loadUserProgress(username) {
+    const accs = getAccounts();
+    const userObj = accs[username];
+    if (!userObj || !userObj.data) return;
+    stars = userObj.data.stars;
+    inventory = { ...userObj.data.inventory };
+    orders = JSON.parse(JSON.stringify(userObj.data.orders));
+    renderCustomers();
+    if (typeof renderVault === 'function') renderVault();
+  }
+
+  function updateAccountUI() {
+    const btn = document.getElementById('acc-trigger-btn');
+    const logoutBtn = document.getElementById('acc-logout-btn');
+    const sub = document.getElementById('acc-modal-sub');
+    if (currentUser) {
+      btn.textContent = `👤 ${currentUser}`;
+      logoutBtn.style.display = 'inline-block';
+      sub.innerHTML = `Signed in as <b style="color:#7eef6d;">${currentUser}</b> (Auto-saving enabled)`;
+    } else {
+      btn.textContent = '👤 Log In / Sign Up';
+      logoutBtn.style.display = 'none';
+      sub.textContent = 'Log in or create an account to save progress';
+    }
+  }
+
+  const modal = document.getElementById('acc-modal');
+  const userIn = document.getElementById('acc-user');
+  const passIn = document.getElementById('acc-pass');
+  const msgEl = document.getElementById('acc-msg');
+
+  document.getElementById('acc-trigger-btn').onclick = () => {
+    msgEl.textContent = '';
+    userIn.value = currentUser || '';
+    passIn.value = '';
+    modal.style.display = 'flex';
+  };
+  document.getElementById('acc-close-btn').onclick = () => modal.style.display = 'none';
+
+  document.getElementById('acc-signup-btn').onclick = () => {
+    const u = userIn.value.trim();
+    const p = passIn.value.trim();
+    if (u.length < 2 || p.length < 2) {
+      msgEl.style.color = '#ff6b6b';
+      msgEl.textContent = 'Enter a username & password (2+ characters).';
+      return;
+    }
+    const accs = getAccounts();
+    if (accs[u]) {
+      msgEl.style.color = '#ff6b6b';
+      msgEl.textContent = 'That username is already taken!';
+      return;
+    }
+    accs[u] = {
+      pass: p,
+      data: { stars, inventory: { ...inventory }, orders: JSON.parse(JSON.stringify(orders)) }
+    };
+    saveAccounts(accs);
+    currentUser = u;
+    localStorage.setItem(CURRENT_KEY, u);
+    updateAccountUI();
+    modal.style.display = 'none';
+    if (typeof setLog === 'function') setLog(`✅ Account <b>${u}</b> created! Your progress will auto-save.`);
+  };
+
+  document.getElementById('acc-login-btn').onclick = () => {
+    const u = userIn.value.trim();
+    const p = passIn.value.trim();
+    const accs = getAccounts();
+    if (!accs[u] || accs[u].pass !== p) {
+      msgEl.style.color = '#ff6b6b';
+      msgEl.textContent = 'Wrong username or password.';
+      return;
+    }
+    currentUser = u;
+    localStorage.setItem(CURRENT_KEY, u);
+    loadUserProgress(u);
+    updateAccountUI();
+    modal.style.display = 'none';
+    if (typeof setLog === 'function') setLog(`👋 Welcome back, <b>${u}</b>! Progress loaded.`);
+  };
+
+  document.getElementById('acc-logout-btn').onclick = () => {
+    currentUser = null;
+    localStorage.removeItem(CURRENT_KEY);
+    updateAccountUI();
+    modal.style.display = 'none';
+    if (typeof setLog === 'function') setLog('Logged out. Playing as guest.');
+  };
+
+  // Auto-save whenever player sells, buys a crate, or crafts
+  const prevSell = sellOrder;
+  sellOrder = function(i) { prevSell(i); saveCurrentProgress(); };
+
+  if (typeof buyCrate === 'function') {
+    const prevBuy = buyCrate;
+    buyCrate = function(a, r, c) { prevBuy(a, r, c); saveCurrentProgress(); };
+  }
+
+  if (typeof craft === 'function') {
+    const prevCraft = craft;
+    craft = function(p, r) { prevCraft(p, r); saveCurrentProgress(); };
+  }
+
+  // Restore active session on page load
+  if (currentUser && getAccounts()[currentUser]) {
+    loadUserProgress(currentUser);
+  }
+  updateAccountUI();
+})();
+</script>
+
