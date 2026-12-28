@@ -661,7 +661,7 @@
   updateAccountUI();
 })();
 </script>
-<!-- CHUNK 6: FULL-SCREEN PETAL SHOP WITH 9 RARITY TABS -->
+<!-- CHUNK 6 FIXED: FULL-SCREEN PETAL SHOP WITH 9 RARITY TABS -->
 <script>
 (function() {
   const SHOP_PRICES =;
@@ -675,14 +675,13 @@
     'Jelly', 'Lightning', 'Claw', 'Shell', 'Sponge', 'Orange', 'Poo', 'Relic'
   ];
 
-  // Expand customer requests so they can ask for any petal in the shop
-  if (Array.isArray(PETAL_NAMES)) {
+  if (typeof PETAL_NAMES !== 'undefined' && Array.isArray(PETAL_NAMES)) {
     ALL_FLORR_PETALS.forEach(p => {
       if (!PETAL_NAMES.includes(p)) PETAL_NAMES.push(p);
     });
   }
 
-  // 1. Replace the 4 crate buttons with one "Petal Shop" button
+  // 1. Replace the 4 crate buttons with one "Open Petal Shop" button
   const cratesDiv = document.querySelector('.crates');
   if (cratesDiv) {
     cratesDiv.style.display = 'block';
@@ -801,7 +800,6 @@
     if (typeof renderVault === 'function') renderVault();
     renderShopGrid();
 
-    // Trigger Chunk 5 account auto-save if logged in
     const accBtn = document.getElementById('acc-trigger-btn');
     if (accBtn && accBtn.textContent !== '👤 Log In / Sign Up') {
       const u = accBtn.textContent.replace('👤 ', '').trim();
@@ -815,13 +813,16 @@
     }
   }
 
-  document.getElementById('open-petal-shop-btn').onclick = () => {
-    if (header) header.style.display = 'none';
-    if (main) main.style.display = 'none';
-    shopPage.style.display = 'block';
-    renderShopTabs();
-    renderShopGrid();
-  };
+  const openBtn = document.getElementById('open-petal-shop-btn');
+  if (openBtn) {
+    openBtn.onclick = () => {
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      shopPage.style.display = 'block';
+      renderShopTabs();
+      renderShopGrid();
+    };
+  }
 
   document.getElementById('close-petal-shop-btn').onclick = () => {
     shopPage.style.display = 'none';
@@ -832,4 +833,3 @@
   };
 })();
 </script>
-
