@@ -4189,5 +4189,47 @@
   }
 })();
 </script>
+<!-- CHUNK 21: SEARCH BAR INSIDE "⭐ COMMUNITY" TAB -->
+<script>
+(function() {
+  const commGrid = document.getElementById('community-shops-grid');
+  if (!commGrid || document.getElementById('community-search-input')) return;
+
+  const searchWrap = document.createElement('div');
+  searchWrap.style.cssText = 'margin-bottom:14px;';
+  searchWrap.innerHTML = `
+    <input
+      id="community-search-input"
+      type="text"
+      placeholder="🔍 Search friend's username or theme..."
+      style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid #ffd60a;background:#101412;color:#fff;font-size:13px;"
+    />
+  `;
+  commGrid.insertAdjacentElement('beforebegin', searchWrap);
+
+  const searchInp = document.getElementById('community-search-input');
+
+  function filterCommunityCards() {
+    const query = (searchInp.value || '').trim().toLowerCase();
+    Array.from(commGrid.children).forEach(card => {
+      const txt = (card.textContent || '').toLowerCase();
+      card.style.display = (!query || txt.includes(query)) ? '' : 'none';
+    });
+  }
+
+  searchInp.addEventListener('input', filterCommunityCards);
+
+  // Clear search box whenever Community tab is reopened
+  const commBtn = document.getElementById('bottom-community-btn');
+  if (commBtn) {
+    const prevClick = commBtn.onclick;
+    commBtn.onclick = function() {
+      if (prevClick) prevClick();
+      searchInp.value = '';
+      filterCommunityCards();
+    };
+  }
+})();
+</script>
 
 
