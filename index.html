@@ -3163,5 +3163,13 @@
   window.addEventListener('beforeunload', window.forceSaveAccountNow);
 })();
 </script>
+<!-- TINY PATCH: CLEAN "STATUS" LABEL -->
+<script>
+(function() {
+  document.querySelectorAll('#my-profile-modal label').forEach(lbl => {
+    if (lbl.textContent.includes('Status')) lbl.textContent = 'Status';
+  });
+})();
+</script>
 
 
