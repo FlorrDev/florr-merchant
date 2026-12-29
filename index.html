@@ -2508,4 +2508,178 @@
   };
 })();
 </script>
+<!-- CHUNK 10A: TOP-LEFT "⚙️ SETTINGS" BUTTON, PUBLIC VISIBILITY TOGGLE & GUEST LOCK -->
+<script>
+(function() {
+  const PRIVACY_KEY = 'florr_merchant_privacy_settings_v1';
+
+  window.isPlayerLoggedIn = function() {
+    const btn = document.getElementById('acc-trigger-btn');
+    return !!(btn && btn.textContent && btn.textContent !== '👤 Log In / Sign Up');
+  };
+
+  window.getMarketPrivacy = function() {
+    try { return JSON.parse(localStorage.getItem(PRIVACY_KEY)) || {}; }
+    catch (e) { return {}; }
+  };
+
+  window.isMyShopPublic = function() {
+    if (!window.isPlayerLoggedIn()) return false;
+    const me = window.getActiveUsername();
+    const map = window.getMarketPrivacy();
+    return map[me] !== false; // Public by default for logged-in accounts
+  };
+
+  window.setMyShopPublic = function(isPublic) {
+    if (!window.isPlayerLoggedIn()) return;
+    const me = window.getActiveUsername();
+    const map = window.getMarketPrivacy();
+    map[me] = !!isPublic;
+    localStorage.setItem(PRIVACY_KEY, JSON.stringify(map));
+    if (window.syncMyCommunityShop) window.syncMyCommunityShop();
+  };
+
+  // 1. Add "⚙️ Settings" button right next to "🎨 Customize" in top-left header
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('player-settings-btn')) {
+    const setBtn = document.createElement('button');
+    setBtn.id = 'player-settings-btn';
+    setBtn.className = 'sell-btn';
+    setBtn.style.cssText = 'background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 11px;font-size:12px;';
+    setBtn.textContent = '⚙️ Settings';
+    leftHead.appendChild(setBtn);
+  }
+
+  // 2. Build Settings Modal
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="player-settings-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:97;align-items:center;justify-content:center;">
+      <div style="background:#1c2520;border:2px solid #7eef6d;border-radius:16px;padding:22px;width:min(380px,92vw);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;margin-bottom:14px;">
+          <h3 style="color:#7eef6d;">⚙️ Shop & Market Settings</h3>
+          <button id="close-settings-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+
+        <div id="settings-body-content"></div>
+      </div>
+    </div>
+  `);
+
+  const setModal = document.getElementById('player-settings-modal');
+  const setBody = document.getElementById('settings-body-content');
+
+  function renderSettingsModal() {
+    if (!window.isPlayerLoggedIn()) {
+      setBody.innerHTML = `
+        <p style="font-size:13px;opacity:0.85;margin-bottom:14px;line-height:1.45;">
+          You are currently playing as a <b>Guest</b>. Create an account or log in to unlock <b>Community Shops</b>, <b>Player Trading</b>, and market privacy settings!
+        </p>
+        <button id="settings-open-login" class="sell-btn" style="width:100%;">👤 Log In / Sign Up</button>
+      `;
+      document.getElementById('settings-open-login').onclick = () => {
+        setModal.style.display = 'none';
+        const accTrigger = document.getElementById('acc-trigger-btn');
+        if (accTrigger) accTrigger.click();
+      };
+      return;
+    }
+
+    const me = window.getActiveUsername();
+    const isPub = window.isMyShopPublic();
+    setBody.innerHTML = `
+      <div style="font-size:12px;opacity:0.8;margin-bottom:12px;">Signed in as <b style="color:#7eef6d;">${me}</b></div>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <div style="font-weight:bold;font-size:14px;">Public Shop & Market</div>
+          <div style="font-size:12px;opacity:0.8;margin-top:2px;">Allow other players to view your shop design and see your petal listings.</div>
+        </div>
+        <button id="toggle-public-market-btn" class="sell-btn" style="background:${isPub ? '#2d6a4f' : '#9b2226'};min-width:84px;">
+          ${isPub ? 'ON ✓' : 'OFF ✕'}
+        </button>
+      </div>
+    `;
+    document.getElementById('toggle-public-market-btn').onclick = () => {
+      window.setMyShopPublic(!window.isMyShopPublic());
+      renderSettingsModal();
+    };
+  }
+
+  const setTrigger = document.getElementById('player-settings-btn');
+  if (setTrigger) {
+    setTrigger.onclick = () => {
+      renderSettingsModal();
+      setModal.style.display = 'flex';
+    };
+  }
+  document.getElementById('close-settings-btn').onclick = () => {
+    setModal.style.display = 'none';
+  };
+})();
+</script>
+<!-- CHUNK 10B: GUEST BLOCK & PRIVACY FILTER FOR COMMUNITY, SELL & BROWSE -->
+<script>
+(function() {
+  // 1. Filter Community Shops so private shops & Guests are excluded
+  const origGetComm = window.getCommShops;
+  if (origGetComm) {
+    window.getCommShops = function() {
+      const all = origGetComm();
+      const map = window.getMarketPrivacy ? window.getMarketPrivacy() : {};
+      return all.filter(shop => {
+        if (!shop || !shop.owner || shop.owner.startsWith('Guest_')) return false;
+        return map[shop.owner] !== false;
+      });
+    };
+  }
+
+  // Only sync to Community if logged in and Public
+  const origSyncComm = window.syncMyCommunityShop;
+  if (origSyncComm) {
+    window.syncMyCommunityShop = function() {
+      if (!window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) return;
+      if (window.isMyShopPublic && !window.isMyShopPublic()) return;
+      origSyncComm();
+    };
+  }
+
+  // 2. Filter Market Listings so private sellers & Guests are hidden in Browse
+  const origGetMarket = window.getMarketListings;
+  if (origGetMarket) {
+    window.getMarketListings = function() {
+      const all = origGetMarket();
+      const map = window.getMarketPrivacy ? window.getMarketPrivacy() : {};
+      return all.filter(item => {
+        if (!item || !item.seller || item.seller.startsWith('Guest_')) return false;
+        return map[item.seller] !== false;
+      });
+    };
+  }
+
+  // 3. Guard "⭐ Community" and "🏷️ Sell" buttons against Guests
+  function requireAccount(featureName) {
+    if (window.isPlayerLoggedIn && window.isPlayerLoggedIn()) return true;
+    alert(`Guests cannot use ${featureName}! Please log in or create an account in the top-right first.`);
+    const accBtn = document.getElementById('acc-trigger-btn');
+    if (accBtn) accBtn.click();
+    return false;
+  }
+
+  const commBtn = document.getElementById('bottom-community-btn');
+  if (commBtn) {
+    const prevCommClick = commBtn.onclick;
+    commBtn.onclick = function() {
+      if (!requireAccount('Community Shops')) return;
+      if (prevCommClick) prevCommClick();
+    };
+  }
+
+  const sellBtn = document.getElementById('bottom-sell-btn');
+  if (sellBtn) {
+    const prevSellClick = sellBtn.onclick;
+    sellBtn.onclick = function() {
+      if (!requireAccount('Player Trading & Selling')) return;
+      if (prevSellClick) prevSellClick();
+    };
+  }
+})();
+</script>
 
