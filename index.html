@@ -1010,15 +1010,7 @@
     document.getElementById('export-admin-btn').onclick = window.exportAdminHTML;
 
     const prevUnlock = document.getElementById('star-pw-go').onclick;
-    document.getElementById('star-pw-go').onclick = function() {
-      if (prevUnlock) prevUnlock();
-      document.getElementById('admin-petals-view').style.display = 'block';
-      document.getElementById('admin-themes-view').style.display = 'none';
-      renderExclList();
-    };
-  }
-})();
-</script>
+
 <!-- CHUNK 7B-1: INNER STAR ADMIN THEME CREATOR -->
 <script>
 (function() {
