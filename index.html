@@ -3171,5 +3171,107 @@
   });
 })();
 </script>
+<!-- CHUNK 13: 100-SALES ETERNAL ORDERS + 4-EMOJI STATUS SELECTOR -->
+<script>
+(function() {
+  // 1. Track total sales & unlock Eternal customer orders at 100+ sales
+  const SALES_KEY = 'florr_merchant_total_sales_v1';
+  let totalSales = Number(localStorage.getItem(SALES_KEY)) || 0;
+
+  const prevMakeOrder = makeOrder;
+  makeOrder = function() {
+    const ord = prevMakeOrder();
+    const maxR = totalSales >= 100 ? 8 : Math.min(7, Math.floor(totalSales / 4));
+    ord.rarity = Math.floor(Math.random() * (maxR + 1));
+    ord.qty = ord.rarity === 0 ? (2 + Math.floor(Math.random() * 2)) : 1;
+    ord.reward = Math.round(RARITIES.at(ord.rarity).value * ord.qty * 1.5);
+    return ord;
+  };
+
+  const prevSellOrder = sellOrder;
+  sellOrder = function(index) {
+    totalSales++;
+    localStorage.setItem(SALES_KEY, String(totalSales));
+    prevSellOrder(index);
+  };
+
+  // 2. Replace Status input in My Profile with 4 Emoji buttons + Custom Text box
+  const statusInp = document.getElementById('my-prof-status');
+  const saveProfBtn = document.getElementById('save-my-prof-btn');
+  if (statusInp && saveProfBtn) {
+    const STATUS_DOTS = new Array(
+      { emoji: '🟢', label: 'Online' },
+      { emoji: '🔴', label: 'Do Not Disturb' },
+      { emoji: '🟡', label: 'Idle' },
+      { emoji: '⚪️', label: 'Offline' }
+    );
+
+    let chosenEmoji = '🟢';
+
+    const dotRow = document.createElement('div');
+    dotRow.id = 'status-emoji-picker';
+    dotRow.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;';
+
+    STATUS_DOTS.forEach(item => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sell-btn';
+      b.textContent = `${item.emoji} ${item.label}`;
+      b.style.cssText = 'flex:1;min-width:95px;padding:6px 8px;font-size:11px;background:#2b332f;border:2px solid transparent;';
+      b.onclick = () => {
+        chosenEmoji = item.emoji;
+        highlightSelectedDot();
+        if (!statusInp.value.trim()) statusInp.placeholder = item.label;
+      };
+      dotRow.appendChild(b);
+    });
+
+    function highlightSelectedDot() {
+      Array.from(dotRow.children).forEach((btn, idx) => {
+        const isSel = STATUS_DOTS.at(idx).emoji === chosenEmoji;
+        btn.style.borderColor = isSel ? '#ffd60a' : 'transparent';
+        btn.style.background = isSel ? '#3a4a42' : '#2b332f';
+      });
+    }
+
+    statusInp.placeholder = 'Type custom status (e.g. Online and trading)';
+    statusInp.insertAdjacentElement('beforebegin', dotRow);
+    highlightSelectedDot();
+
+    // Parse existing emoji + text when opening My Profile
+    const topProfBtn = document.getElementById('top-profile-btn');
+    if (topProfBtn) {
+      const oldOpen = topProfBtn.onclick;
+      topProfBtn.onclick = function() {
+        if (oldOpen) oldOpen();
+        const me = window.getActiveUsername();
+        const prof = window.ensureProfile(me);
+        const raw = prof.status || '🟢 Online and trading';
+        const found = STATUS_DOTS.find(d => raw.startsWith(d.emoji));
+        if (found) {
+          chosenEmoji = found.emoji;
+          statusInp.value = raw.slice(found.emoji.length).trim();
+        } else {
+          chosenEmoji = '🟢';
+          statusInp.value = raw;
+        }
+        highlightSelectedDot();
+      };
+    }
+
+    // Save combined emoji + custom status text
+    saveProfBtn.onclick = function() {
+      const me = window.getActiveUsername();
+      const map = window.getAllProfiles();
+      window.ensureProfile(me);
+      const customText = statusInp.value.trim() || STATUS_DOTS.find(d => d.emoji === chosenEmoji).label;
+      map[me].status = `${chosenEmoji} ${customText}`;
+      map[me].about = document.getElementById('my-prof-about').value.trim();
+      window.saveAllProfiles(map);
+      alert('Profile saved!');
+    };
+  }
+})();
+</script>
 
 
