@@ -3633,5 +3633,313 @@
   }
 })();
 </script>
+<!-- CHUNK 17A-1: REBUILT 7744 ADMIN DASHBOARD HTML & SAVE ENGINE -->
+<script>
+(function() {
+  const ADMIN_KEY = 'florr_merchant_admin_v2';
+
+  if (!window.adminData) {
+    window.adminData = {
+      petals: new Array(),
+      themes: new Array({ id: 'default', name: 'Garden Classic', bg: '', price: 0, weather: 'none' }),
+      stickers: new Array()
+    };
+    try {
+      const saved = localStorage.getItem(ADMIN_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.petals) window.adminData.petals = parsed.petals;
+        if (parsed.themes && parsed.themes.length) window.adminData.themes = parsed.themes;
+        if (parsed.stickers) window.adminData.stickers = parsed.stickers;
+      }
+    } catch (e) {}
+  }
+  if (!Array.isArray(window.adminData.petals)) window.adminData.petals = new Array();
+  if (!Array.isArray(window.adminData.themes) || !window.adminData.themes.length) {
+    window.adminData.themes = new Array({ id: 'default', name: 'Garden Classic', bg: '', price: 0, weather: 'none' });
+  }
+  if (!Array.isArray(window.adminData.stickers)) window.adminData.stickers = new Array();
+
+  window.saveAdminData = function() {
+    localStorage.setItem(ADMIN_KEY, JSON.stringify(window.adminData));
+  };
+
+  window.exportAdminHTML = function() {
+    const clone = document.documentElement.cloneNode(true);
+    const h = clone.querySelector('header');
+    const m = clone.querySelector('.main');
+    if (h) h.style.display = 'flex';
+    if (m) m.style.display = 'grid';
+    const d = clone.querySelector('#admin-dashboard-page');
+    if (d) d.style.display = 'none';
+    const pw = clone.querySelector('#star-pw-screen');
+    if (pw) pw.style.display = 'none';
+    const cp = clone.querySelector('#player-customize-page');
+    if (cp) cp.style.display = 'none';
+
+    let bEl = clone.querySelector('#baked-admin-data');
+    if (!bEl) {
+      bEl = clone.ownerDocument.createElement('script');
+      bEl.id = 'baked-admin-data';
+      bEl.type = 'application/json';
+      clone.body.appendChild(bEl);
+    }
+    bEl.textContent = JSON.stringify(window.adminData);
+
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'index.html';
+    a.click();
+  };
+
+  const dash = document.getElementById('admin-dashboard-page');
+  if (!dash) return;
+
+  dash.innerHTML = `
+    <div style="max-width:740px;margin:0 auto;background:#1b221f;border:2px solid #ffd60a;border-radius:16px;padding:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:18px;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="adm-nav-petals" class="sell-btn" style="background:#b58300;border:1px solid #ffd60a;">🌸 Exclusive Petals</button>
+          <button id="adm-nav-themes" class="sell-btn" style="background:#2b332f;border:1px solid #ffd60a;color:#ffd60a;">★ Themes</button>
+          <button id="adm-nav-acc" class="sell-btn" style="background:#2b332f;border:1px solid #7eef6d;color:#7eef6d;">🎀 Accessories</button>
+        </div>
+        <button id="adm-exit-all-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+      </div>
+
+      <div id="adm-panel-petals">
+        <p style="font-size:13px;opacity:0.85;margin-bottom:12px;">Add exclusive petals to the <b>9-Tab Shop</b> and allow <b>Customers</b> to ask for them:</p>
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <input id="adm-excl-inp" type="text" placeholder="e.g. Snowflake, Candy Cane, Pumpkin..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+          <button id="adm-excl-add" class="sell-btn">+ Add Petal</button>
+        </div>
+        <div id="adm-excl-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;"></div>
+      </div>
+
+      <div id="adm-panel-themes" style="display:none;">
+        <div style="display:grid;grid-template-columns:1fr 130px;gap:10px;margin-bottom:10px;">
+          <input id="adm-th-name" type="text" placeholder="Theme Name (e.g. Winter Event)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+          <input id="adm-th-price" type="number" min="0" placeholder="Price (0=Free)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+        </div>
+        <select id="adm-th-weather" style="width:100%;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;">
+          <option value="none">Weather Effect: None</option>
+          <option value="snow">Weather Effect: ❄️ Snowflakes</option>
+          <option value="confetti">Weather Effect: 🎊 Party Confetti</option>
+          <option value="hearts">Weather Effect: 💖 Floating Hearts</option>
+          <option value="bats">Weather Effect: 🦇 Spooky Bats</option>
+          <option value="petals">Weather Effect: 🌸 Cherry Blossoms</option>
+        </select>
+        <input id="adm-th-file" type="file" accept="image/*" style="width:100%;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;" />
+        <button id="adm-th-add" class="sell-btn" style="margin-bottom:16px;">+ Add Theme to Store</button>
+        <h3 style="font-size:14px;color:#ffd60a;margin-bottom:8px;">Active Themes in Player Store:</h3>
+        <div id="adm-th-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px;"></div>
+      </div>
+
+      <div id="adm-panel-acc" style="display:none;"></div>
+
+      <button id="adm-download-btn" class="sell-btn" style="background:#7b2cbf;width:100%;padding:11px;">⬇ Download Updated index.html (Save For All Users)</button>
+    </div>
+  `;
+})();
+</script>
+<!-- CHUNK 17A-2: WIRE UP PETAL ADMIN, THEME CREATOR & 7744 UNLOCK -->
+<script>
+(function() {
+  const dash = document.getElementById('admin-dashboard-page');
+  if (!dash) return;
+
+  window.switchAdminTab = function(tabName) {
+    document.getElementById('adm-panel-petals').style.display = tabName === 'petals' ? 'block' : 'none';
+    document.getElementById('adm-panel-themes').style.display = tabName === 'themes' ? 'block' : 'none';
+    document.getElementById('adm-panel-acc').style.display = tabName === 'acc' ? 'block' : 'none';
+    document.getElementById('adm-nav-petals').style.background = tabName === 'petals' ? '#b58300' : '#2b332f';
+    document.getElementById('adm-nav-themes').style.background = tabName === 'themes' ? '#b58300' : '#2b332f';
+    document.getElementById('adm-nav-acc').style.background = tabName === 'acc' ? '#2d6a4f' : '#2b332f';
+  };
+
+  window.renderAdminPetalsTab = function() {
+    const box = document.getElementById('adm-excl-list');
+    box.innerHTML = '';
+    if (!window.adminData.petals.length) {
+      box.innerHTML = '<span style="opacity:0.6;font-size:13px;">No exclusive petals added yet.</span>';
+      return;
+    }
+    window.adminData.petals.forEach((p, idx) => {
+      const chip = document.createElement('div');
+      chip.style.cssText = 'background:rgba(255,214,10,0.15);border:1px solid #ffd60a;padding:6px 12px;border-radius:999px;font-size:13px;display:flex;align-items:center;gap:8px;';
+      chip.innerHTML = `<span>🌸 <b>${p}</b></span><button style="background:none;border:none;color:#ff6b6b;font-weight:bold;cursor:pointer;">✕</button>`;
+      chip.querySelector('button').onclick = () => {
+        window.adminData.petals.splice(idx, 1);
+        window.saveAdminData();
+        window.renderAdminPetalsTab();
+      };
+      box.appendChild(chip);
+    });
+  };
+
+  window.renderAdminThemesTab = function() {
+    const list = document.getElementById('adm-th-list');
+    list.innerHTML = '';
+    window.adminData.themes.forEach((t, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.4);padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);';
+      row.innerHTML = `
+        <div>
+          <b>${t.name}</b> • <span style="color:#ffd60a;">${t.price === 0 ? 'Free' : t.price + '⭐'}</span>
+          ${t.weather && t.weather !== 'none' ? ` • <span style="font-size:11px;opacity:0.85;">(${t.weather})</span>` : ''}
+        </div>
+        ${t.id !== 'default' ? '<button class="sell-btn" style="background:#9b2226;padding:4px 10px;font-size:11px;">Delete</button>' : '<span style="font-size:11px;opacity:0.6;">Built-in</span>'}
+      `;
+      const del = row.querySelector('button');
+      if (del) {
+        del.onclick = () => {
+          window.adminData.themes.splice(idx, 1);
+          window.saveAdminData();
+          window.renderAdminThemesTab();
+        };
+      }
+      list.appendChild(row);
+    });
+  };
+
+  document.getElementById('adm-excl-add').onclick = () => {
+    const inp = document.getElementById('adm-excl-inp');
+    const val = inp.value.trim();
+    if (!val) return;
+    if (!window.adminData.petals.includes(val)) {
+      window.adminData.petals.push(val);
+      if (typeof PETAL_NAMES !== 'undefined' && !PETAL_NAMES.includes(val)) PETAL_NAMES.push(val);
+      window.saveAdminData();
+    }
+    inp.value = '';
+    window.renderAdminPetalsTab();
+  };
+
+  let pendingThBg = '';
+  document.getElementById('adm-th-file').addEventListener('change', e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { pendingThBg = ev.target.result; };
+    r.readAsDataURL(f);
+  });
+
+  document.getElementById('adm-th-add').onclick = () => {
+    const name = document.getElementById('adm-th-name').value.trim();
+    const price = Math.max(0, Number(document.getElementById('adm-th-price').value) || 0);
+    const weather = document.getElementById('adm-th-weather').value || 'none';
+    if (!name) { alert('Enter a Theme Name!'); return; }
+    window.adminData.themes.push({ id: 'theme_' + Date.now(), name, bg: pendingThBg, price, weather });
+    pendingThBg = '';
+    document.getElementById('adm-th-name').value = '';
+    document.getElementById('adm-th-price').value = '';
+    document.getElementById('adm-th-weather').value = 'none';
+    document.getElementById('adm-th-file').value = '';
+    window.saveAdminData();
+    window.renderAdminThemesTab();
+  };
+
+  document.getElementById('adm-nav-petals').onclick = () => { window.switchAdminTab('petals'); window.renderAdminPetalsTab(); };
+  document.getElementById('adm-nav-themes').onclick = () => { window.switchAdminTab('themes'); window.renderAdminThemesTab(); };
+  document.getElementById('adm-download-btn').onclick = window.exportAdminHTML;
+
+  document.getElementById('adm-exit-all-btn').onclick = () => {
+    dash.style.display = 'none';
+    document.querySelector('header').style.display = 'flex';
+    document.querySelector('.main').style.display = 'grid';
+    if (window.drawStickers) window.drawStickers();
+  };
+
+  document.getElementById('star-pw-go').onclick = function() {
+    const pwIn = document.getElementById('star-pw-input');
+    if (pwIn && pwIn.value.trim() === '7744') {
+      document.getElementById('star-pw-screen').style.display = 'none';
+      document.querySelector('header').style.display = 'none';
+      document.querySelector('.main').style.display = 'none';
+      const layer = document.getElementById('shop-sticker-layer');
+      if (layer) layer.style.display = 'none';
+      dash.style.display = 'block';
+      window.switchAdminTab('petals');
+      window.renderAdminPetalsTab();
+    } else {
+      const msg = document.getElementById('star-pw-msg');
+      if (msg) msg.textContent = 'Wrong password';
+      if (pwIn) pwIn.value = '';
+    }
+  };
+})();
+</script>
+<!-- CHUNK 17B: WIRE UP "🎀 ACCESSORIES" TAB IN 7744 ADMIN -->
+<script>
+(function() {
+  const accPanel = document.getElementById('adm-panel-acc');
+  const accNavBtn = document.getElementById('adm-nav-acc');
+  if (!accPanel || !accNavBtn) return;
+
+  accPanel.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 130px;gap:10px;margin-bottom:10px;">
+      <input id="adm-stk-name" type="text" placeholder="Sticker Name (e.g. Snowman, Party Hat)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+      <input id="adm-stk-price" type="number" min="0" placeholder="Price (0=Free)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+    </div>
+    <input id="adm-stk-file" type="file" accept="image/*" style="width:100%;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;" />
+    <button id="adm-stk-add" class="sell-btn" style="margin-bottom:16px;">+ Add Sticker to Shop</button>
+
+    <h3 style="font-size:14px;color:#ffd60a;margin-bottom:8px;">Active Stickers in Player Store:</h3>
+    <div id="adm-stk-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;margin-bottom:20px;"></div>
+  `;
+
+  let pendingStkImg = '';
+  document.getElementById('adm-stk-file').addEventListener('change', e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { pendingStkImg = ev.target.result; };
+    r.readAsDataURL(f);
+  });
+
+  window.renderAdminAccTab = function() {
+    const list = document.getElementById('adm-stk-list');
+    list.innerHTML = '';
+    if (!window.adminData.stickers.length) {
+      list.innerHTML = '<p style="opacity:0.6;font-size:13px;grid-column:1/-1;">No stickers added yet.</p>';
+      return;
+    }
+    window.adminData.stickers.forEach((st, idx) => {
+      const card = document.createElement('div');
+      card.style.cssText = 'background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:10px;text-align:center;';
+      card.innerHTML = `
+        <img src="${st.img}" style="width:54px;height:54px;object-fit:contain;margin-bottom:6px;" />
+        <div style="font-weight:bold;font-size:13px;">${st.name}</div>
+        <div style="font-size:11px;color:#ffd60a;margin-bottom:6px;">${st.price === 0 ? 'Free' : st.price + '⭐'}</div>
+        <button class="sell-btn" style="background:#9b2226;padding:4px 8px;font-size:11px;width:100%;">Delete</button>
+      `;
+      card.querySelector('button').onclick = () => {
+        window.adminData.stickers.splice(idx, 1);
+        window.saveAdminData();
+        window.renderAdminAccTab();
+      };
+      list.appendChild(card);
+    });
+  };
+
+  document.getElementById('adm-stk-add').onclick = () => {
+    const name = document.getElementById('adm-stk-name').value.trim();
+    const price = Math.max(0, Number(document.getElementById('adm-stk-price').value) || 0);
+    if (!name || !pendingStkImg) { alert('Enter a Sticker Name and upload an image!'); return; }
+    window.adminData.stickers.push({ id: 'stk_' + Date.now(), name, img: pendingStkImg, price });
+    pendingStkImg = '';
+    document.getElementById('adm-stk-name').value = '';
+    document.getElementById('adm-stk-price').value = '';
+    document.getElementById('adm-stk-file').value = '';
+    window.saveAdminData();
+    window.renderAdminAccTab();
+  };
+
+  accNavBtn.onclick = () => {
+    if (window.switchAdminTab) window.switchAdminTab('acc');
+    window.renderAdminAccTab();
+  };
+})();
+</script>
 
 
