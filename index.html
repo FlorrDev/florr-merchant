@@ -4052,5 +4052,142 @@
   };
 })();
 </script>
+<!-- CHUNK 20: "PARTICIPATE IN LEADERBOARDS" & "PRIVATE PROFILE" SETTINGS TOGGLES -->
+<script>
+(function() {
+  const EXTRA_SET_KEY = 'florr_merchant_extra_settings_v1';
+
+  window.getExtraUserSettings = function(username) {
+    if (!username) return { showOnLeaderboard: true, privateProfile: false };
+    try {
+      const map = JSON.parse(localStorage.getItem(EXTRA_SET_KEY)) || {};
+      const entry = map[username] || {};
+      return {
+        showOnLeaderboard: entry.showOnLeaderboard !== false, // ON by default
+        privateProfile: entry.privateProfile === true         // OFF by default
+      };
+    } catch (e) {
+      return { showOnLeaderboard: true, privateProfile: false };
+    }
+  };
+
+  window.setExtraUserSetting = function(username, key, val) {
+    if (!username) return;
+    try {
+      const map = JSON.parse(localStorage.getItem(EXTRA_SET_KEY)) || {};
+      if (!map[username]) map[username] = { showOnLeaderboard: true, privateProfile: false };
+      map[username][key] = !!val;
+      localStorage.setItem(EXTRA_SET_KEY, JSON.stringify(map));
+    } catch (e) {}
+  };
+
+  // 1. Inject the two new toggles whenever Settings modal opens
+  const setTrigger = document.getElementById('player-settings-btn');
+  const setBody = document.getElementById('settings-body-content');
+
+  function injectExtraSettingsToggles() {
+    if (!setBody || !window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) return;
+    const oldBox = document.getElementById('extra-privacy-toggles');
+    if (oldBox) oldBox.remove();
+
+    const me = window.getActiveUsername();
+    const prefs = window.getExtraUserSettings(me);
+
+    const wrap = document.createElement('div');
+    wrap.id = 'extra-privacy-toggles';
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:10px;margin-top:10px;';
+
+    wrap.innerHTML = `
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <div style="font-weight:bold;font-size:14px;">Participate in Leaderboards</div>
+          <div style="font-size:12px;opacity:0.8;margin-top:2px;">Show your username and stats on the 🏆 Ranks boards.</div>
+        </div>
+        <button id="toggle-lb-part-btn" class="sell-btn" style="background:${prefs.showOnLeaderboard ? '#2d6a4f' : '#9b2226'};min-width:84px;">
+          ${prefs.showOnLeaderboard ? 'ON ✓' : 'OFF ✕'}
+        </button>
+      </div>
+
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div>
+          <div style="font-weight:bold;font-size:14px;">Private Profile</div>
+          <div style="font-size:12px;opacity:0.8;margin-top:2px;">Hide your status, bio, and follower count from other players.</div>
+        </div>
+        <button id="toggle-priv-prof-btn" class="sell-btn" style="background:${prefs.privateProfile ? '#2d6a4f' : '#9b2226'};min-width:84px;">
+          ${prefs.privateProfile ? 'ON ✓' : 'OFF ✕'}
+        </button>
+      </div>
+    `;
+
+    setBody.appendChild(wrap);
+
+    document.getElementById('toggle-lb-part-btn').onclick = () => {
+      const cur = window.getExtraUserSettings(me).showOnLeaderboard;
+      window.setExtraUserSetting(me, 'showOnLeaderboard', !cur);
+      injectExtraSettingsToggles();
+    };
+
+    document.getElementById('toggle-priv-prof-btn').onclick = () => {
+      const cur = window.getExtraUserSettings(me).privateProfile;
+      window.setExtraUserSetting(me, 'privateProfile', !cur);
+      injectExtraSettingsToggles();
+    };
+  }
+
+  if (setTrigger) {
+    const prevSetClick = setTrigger.onclick;
+    setTrigger.onclick = function() {
+      if (prevSetClick) prevSetClick();
+      injectExtraSettingsToggles();
+    };
+  }
+
+  // 2. Enforce "Private Profile" when viewing another player's profile card
+  if (typeof window.openPublicProfile === 'function') {
+    const origOpenPub = window.openPublicProfile;
+    window.openPublicProfile = function(targetUser) {
+      origOpenPub(targetUser);
+      const me = window.getActiveUsername ? window.getActiveUsername() : '';
+      if (!targetUser || targetUser === me) return;
+
+      const prefs = window.getExtraUserSettings(targetUser);
+      if (prefs.privateProfile) {
+        document.getElementById('pub-prof-status').textContent = '🔒 Private Profile';
+        document.getElementById('pub-prof-followers').textContent = 'Hidden';
+        document.getElementById('pub-prof-about').textContent = 'This player has set their profile to private.';
+        const fBtn = document.getElementById('pub-prof-follow-btn');
+        if (fBtn) {
+          fBtn.textContent = '🔒 Private Account';
+          fBtn.disabled = true;
+          fBtn.style.background = '#3a4440';
+        }
+      }
+    };
+  }
+
+  // 3. Enforce "Participate in Leaderboards" by hiding opted-out players from 🏆 Ranks
+  const rowsBox = document.getElementById('leaderboard-rows');
+  if (rowsBox) {
+    const filterLeaderboardRows = () => {
+      Array.from(rowsBox.children).forEach(row => {
+        const nameSpan = row.querySelector('span[style*="font-weight:bold;color"]');
+        if (!nameSpan) return;
+        const uname = nameSpan.textContent.replace('👤', '').replace('(You)', '').trim();
+        if (!window.getExtraUserSettings(uname).showOnLeaderboard) {
+          row.remove();
+        }
+      });
+      // Re-number remaining ranks cleanly
+      Array.from(rowsBox.children).forEach((row, idx) => {
+        const medalSpan = row.querySelector('span');
+        if (medalSpan) {
+          medalSpan.textContent = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        }
+      });
+    };
+    new MutationObserver(filterLeaderboardRows).observe(rowsBox, { childList: true });
+  }
+})();
+</script>
 
 
