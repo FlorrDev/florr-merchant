@@ -1923,4 +1923,589 @@
   };
 })();
 </script>
+<!-- CHUNK 9A: BOTTOM-LEFT "SELL" & BOTTOM-RIGHT "COMMUNITY" BUTTONS + STORAGE -->
+<script>
+(function() {
+  const COMM_SHOPS_KEY = 'florr_merchant_community_shops_v1';
+  const MARKET_KEY = 'florr_merchant_player_market_v1';
+
+  window.getActiveUsername = function() {
+    const btn = document.getElementById('acc-trigger-btn');
+    if (btn && btn.textContent && btn.textContent !== '👤 Log In / Sign Up') {
+      return btn.textContent.replace('👤 ', '').trim();
+    }
+    return 'Guest_' + (localStorage.getItem('florr_guest_id') || (() => {
+      const id = Math.floor(100 + Math.random() * 900);
+      localStorage.setItem('florr_guest_id', id);
+      return id;
+    })());
+  };
+
+  window.getCommShops = function() {
+    let shops = new Array();
+    try { const s = localStorage.getItem(COMM_SHOPS_KEY); if (s) shops = JSON.parse(s); } catch (e) {}
+    if (!shops.length) {
+      shops = new Array(
+        {
+          owner: 'M28_Dev',
+          themeName: 'Garden Classic',
+          bg: '',
+          stickers: new Array(),
+          updatedAt: Date.now()
+        },
+        {
+          owner: 'PetalQueen',
+          themeName: 'Royal Garden',
+          bg: '',
+          stickers: new Array(),
+          updatedAt: Date.now()
+        }
+      );
+      localStorage.setItem(COMM_SHOPS_KEY, JSON.stringify(shops));
+    }
+    return shops;
+  };
+
+  window.syncMyCommunityShop = function() {
+    const me = window.getActiveUsername();
+    const shops = window.getCommShops();
+    const list = window.getAdminThemes ? window.getAdminThemes() : new Array({ id: 'default', name: 'Garden Classic', bg: '' });
+    const chosen = (window.pThemes && window.pThemes.activeId === 'custom' && window.pThemes.custom)
+      ? window.pThemes.custom
+      : (list.find(t => window.pThemes && t.id === window.pThemes.activeId) || list.at(0) || { name: 'Garden Classic', bg: '' });
+    const myStickers = (window.pStickers && Array.isArray(window.pStickers.placed)) ? window.pStickers.placed : new Array();
+
+    const idx = shops.findIndex(s => s.owner === me);
+    const entry = {
+      owner: me,
+      themeName: chosen.name || 'Garden Classic',
+      bg: chosen.bg || '',
+      stickers: JSON.parse(JSON.stringify(myStickers)),
+      updatedAt: Date.now()
+    };
+    if (idx >= 0) shops[idx] = entry;
+    else shops.unshift(entry);
+    localStorage.setItem(COMM_SHOPS_KEY, JSON.stringify(shops));
+  };
+
+  window.getMarketListings = function() {
+    let items = new Array();
+    try { const s = localStorage.getItem(MARKET_KEY); if (s) items = JSON.parse(s); } catch (e) {}
+    if (!items.length) {
+      items = new Array(
+        {
+          id: 'mkt_demo_1',
+          seller: 'PetalQueen',
+          petal: 'Stinger',
+          rarity: 2,
+          qty: 2,
+          offers: new Array()
+        }
+      );
+      localStorage.setItem(MARKET_KEY, JSON.stringify(items));
+    }
+    return items;
+  };
+
+  window.saveMarketListings = function(list) {
+    localStorage.setItem(MARKET_KEY, JSON.stringify(list));
+  };
+
+  // Sync on load
+  setTimeout(window.syncMyCommunityShop, 400);
+
+  // Create Bottom-Left "🏷️ Sell" and Bottom-Right "⭐ Community" floating buttons
+  if (!document.getElementById('bottom-sell-btn')) {
+    const sellBtn = document.createElement('button');
+    sellBtn.id = 'bottom-sell-btn';
+    sellBtn.className = 'sell-btn';
+    sellBtn.textContent = '🏷️ Sell';
+    sellBtn.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:45;padding:11px 18px;font-size:14px;border-radius:12px;background:#2d6a4f;border:2px solid #7eef6d;box-shadow:0 4px 14px rgba(0,0,0,0.45);';
+    document.body.appendChild(sellBtn);
+  }
+
+  if (!document.getElementById('bottom-community-btn')) {
+    const commBtn = document.createElement('button');
+    commBtn.id = 'bottom-community-btn';
+    commBtn.className = 'sell-btn';
+    commBtn.textContent = '⭐ Community';
+    commBtn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:45;padding:11px 18px;font-size:14px;border-radius:12px;background:#b58300;border:2px solid #ffd60a;box-shadow:0 4px 14px rgba(0,0,0,0.45);';
+    document.body.appendChild(commBtn);
+  }
+
+  // Hide bottom buttons when full-screen overlays/dashboards are open
+  function updateBottomBtnsVisibility() {
+    const hdr = document.querySelector('header');
+    const onMain = hdr && hdr.style.display !== 'none';
+    const b1 = document.getElementById('bottom-sell-btn');
+    const b2 = document.getElementById('bottom-community-btn');
+    if (b1) b1.style.display = onMain ? 'block' : 'none';
+    if (b2) b2.style.display = onMain ? 'block' : 'none';
+  }
+  const hdr = document.querySelector('header');
+  if (hdr) {
+    new MutationObserver(updateBottomBtnsVisibility).observe(hdr, { attributes: true, attributeFilter: new Array('style') });
+  }
+})();
+</script>
+<!-- CHUNK 9B: "⭐ COMMUNITY" SHOWCASE & LIVE SHOP TOURING -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="community-showcase-page" style="display:none;min-height:100vh;background:#121715;padding:20px;">
+      <div style="max-width:940px;margin:0 auto;background:#1b221f;border:2px solid #ffd60a;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="color:#ffd60a;">⭐ Community Shops</h2>
+            <p style="font-size:12px;opacity:0.8;">Browse and visit other players' shop themes and sticker designs!</p>
+          </div>
+          <button id="close-community-btn" class="sell-btn" style="background:#3a4440;">← Back to My Shop</button>
+        </div>
+
+        <div id="community-shops-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;"></div>
+      </div>
+    </div>
+
+    <div id="visit-banner" style="display:none;position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;background:rgba(18,23,21,0.94);border:2px solid #ffd60a;padding:10px 18px;border-radius:999px;align-items:center;gap:14px;box-shadow:0 6px 20px rgba(0,0,0,0.5);">
+      <span style="font-size:13px;font-weight:bold;color:#ffd60a;" id="visit-banner-text">Visiting Shop</span>
+      <button id="exit-visit-btn" class="sell-btn" style="background:#9b2226;padding:5px 12px;font-size:12px;">← Return to My Shop</button>
+    </div>
+  `);
+
+  const commPage = document.getElementById('community-showcase-page');
+  const header = document.querySelector('header');
+  const main = document.querySelector('.main');
+  const visitBanner = document.getElementById('visit-banner');
+
+  function renderCommunityGrid() {
+    if (window.syncMyCommunityShop) window.syncMyCommunityShop();
+    const grid = document.getElementById('community-shops-grid');
+    grid.innerHTML = '';
+
+    const me = window.getActiveUsername ? window.getActiveUsername() : '';
+    const shops = window.getCommShops ? window.getCommShops() : new Array();
+
+    shops.forEach(shop => {
+      const isMe = shop.owner === me;
+      const stkCount = Array.isArray(shop.stickers) ? shop.stickers.length : 0;
+
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${isMe ? '#7eef6d' : 'rgba(255,255,255,0.2)'};border-radius:14px;overflow:hidden;`;
+      card.innerHTML = `
+        <div style="height:95px;background-color:#1c8c52;background-size:cover;background-position:center;position:relative;${shop.bg ? `background-image:url('${shop.bg}')` : ''}">
+          <span style="position:absolute;bottom:6px;right:8px;background:rgba(0,0,0,0.7);padding:2px 8px;border-radius:999px;font-size:11px;">🎀 ${stkCount} stickers</span>
+        </div>
+        <div style="padding:12px;">
+          <div style="font-weight:bold;font-size:15px;color:${isMe ? '#7eef6d' : '#fff'};">
+            👤 ${shop.owner} ${isMe ? '(You)' : ''}
+          </div>
+          <div style="font-size:12px;opacity:0.8;margin:3px 0 10px;">Theme: <b>${shop.themeName}</b></div>
+          <button class="sell-btn" style="width:100%;padding:7px;font-size:12px;${isMe ? 'background:#2d6a4f;' : ''}">
+            ${isMe ? 'View My Shop' : '👀 Visit Shop Design'}
+          </button>
+        </div>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (isMe) {
+          commPage.style.display = 'none';
+          if (header) header.style.display = 'flex';
+          if (main) main.style.display = 'grid';
+          if (window.applyThemeNow) window.applyThemeNow();
+          if (window.drawStickers) window.drawStickers();
+          return;
+        }
+        visitFriendShop(shop);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function visitFriendShop(shop) {
+    commPage.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+
+    // Temporarily render friend's background & stickers
+    const badge = document.getElementById('theme-name');
+    if (badge) badge.textContent = `${shop.owner}'s ${shop.themeName}`;
+    document.body.style.backgroundImage = shop.bg
+      ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${shop.bg}")`
+      : 'none';
+
+    const layer = document.getElementById('shop-sticker-layer');
+    if (layer) {
+      layer.style.display = 'block';
+      layer.innerHTML = '';
+      (shop.stickers || new Array()).forEach(st => {
+        const box = document.createElement('div');
+        box.style.cssText = `position:absolute;left:${st.x}px;top:${st.y}px;width:${st.size || 74}px;height:${st.size || 74}px;pointer-events:none;`;
+        box.innerHTML = `<img src="${st.img}" style="width:100%;height:100%;object-fit:contain;" />`;
+        layer.appendChild(box);
+      });
+    }
+
+    document.getElementById('visit-banner-text').textContent = `👀 Viewing ${shop.owner}'s Shop`;
+    visitBanner.style.display = 'flex';
+  }
+
+  document.getElementById('exit-visit-btn').onclick = () => {
+    visitBanner.style.display = 'none';
+    if (window.applyThemeNow) window.applyThemeNow();
+    if (window.drawStickers) window.drawStickers();
+  };
+
+  const commBtn = document.getElementById('bottom-community-btn');
+  if (commBtn) {
+    commBtn.onclick = () => {
+      visitBanner.style.display = 'none';
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      const layer = document.getElementById('shop-sticker-layer');
+      if (layer) layer.style.display = 'none';
+      commPage.style.display = 'block';
+      renderCommunityGrid();
+    };
+  }
+
+  document.getElementById('close-community-btn').onclick = () => {
+    commPage.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+    if (window.applyThemeNow) window.applyThemeNow();
+    if (window.drawStickers) window.drawStickers();
+  };
+})();
+</script>
+<!-- CHUNK 9C-1: "🏷️ SELL" DASHBOARD LAYOUT & BOTTOM-RIGHT "🔍 BROWSE" BUTTON -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="player-sell-page" style="display:none;min-height:100vh;background:#121715;padding:20px 20px 80px;">
+      <div style="max-width:940px;margin:0 auto;background:#1b221f;border:2px solid #7eef6d;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="color:#7eef6d;">🏷️ Put Petals Up For Sale</h2>
+            <p style="font-size:12px;opacity:0.8;">List your petals for other players to make Star offers on!</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="background:rgba(0,0,0,0.4);padding:7px 14px;border-radius:10px;font-weight:bold;">⭐ <span id="sell-star-count">150</span></div>
+            <button id="close-sell-page-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+          </div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:14px;margin-bottom:20px;">
+          <h3 style="font-size:14px;color:#ffd60a;margin-bottom:10px;">Create New Listing</h3>
+          <div style="display:grid;grid-template-columns:1fr 110px auto;gap:10px;align-items:center;">
+            <select id="sell-petal-select" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;"></select>
+            <input id="sell-qty-input" type="number" min="1" value="1" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+            <button id="create-listing-btn" class="sell-btn">+ List For Sale</button>
+          </div>
+        </div>
+
+        <h3 style="font-size:15px;color:#ffd60a;margin-bottom:10px;">Your Active Listings & Incoming Offers</h3>
+        <div id="my-listings-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+
+      <button id="open-browse-market-btn" class="sell-btn" style="position:fixed;bottom:16px;right:16px;z-index:60;padding:12px 20px;font-size:14px;border-radius:12px;background:#7b2cbf;border:2px solid #e0aaff;box-shadow:0 4px 14px rgba(0,0,0,0.5);">
+        🔍 Browse
+      </button>
+    </div>
+  `);
+})();
+</script>
+<!-- CHUNK 9C-2: LISTING PETALS & ACCEPT/DECLINE OFFERS LOGIC -->
+<script>
+(function() {
+  const sellPage = document.getElementById('player-sell-page');
+  const header = document.querySelector('header');
+  const main = document.querySelector('.main');
+
+  window.syncAccountAfterMarketChange = function() {
+    const accBtn = document.getElementById('acc-trigger-btn');
+    if (accBtn && accBtn.textContent !== '👤 Log In / Sign Up') {
+      const u = accBtn.textContent.replace('👤 ', '').trim();
+      try {
+        const accs = JSON.parse(localStorage.getItem('florr_merchant_accounts_v1')) || {};
+        if (accs[u]) {
+          accs[u].data = { stars, inventory: { ...inventory }, orders: JSON.parse(JSON.stringify(orders)) };
+          localStorage.setItem('florr_merchant_accounts_v1', JSON.stringify(accs));
+        }
+      } catch (e) {}
+    }
+  };
+
+  window.renderSellDashboard = function() {
+    document.getElementById('sell-star-count').textContent = stars.toLocaleString();
+    const sel = document.getElementById('sell-petal-select');
+    sel.innerHTML = '';
+
+    const ownedItems = Object.entries(inventory)
+      .filter(([, c]) => c > 0)
+      .map(([k, c]) => {
+        const parts = k.split(':');
+        return { key: k, petal: parts.at(0), rarity: Number(parts.at(1)), count: c };
+      })
+      .sort((a, b) => b.rarity - a.rarity || a.petal.localeCompare(b.petal));
+
+    if (!ownedItems.length) {
+      sel.innerHTML = '<option value="">No petals in your vault to sell</option>';
+    } else {
+      ownedItems.forEach(item => {
+        const rar = RARITIES.at(item.rarity);
+        const opt = document.createElement('option');
+        opt.value = item.key;
+        opt.textContent = `${rar.name} ${item.petal} (Owned: ${item.count})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    const wrap = document.getElementById('my-listings-list');
+    wrap.innerHTML = '';
+    const me = window.getActiveUsername();
+    const mine = window.getMarketListings().filter(l => l.seller === me);
+
+    if (!mine.length) {
+      wrap.innerHTML = '<p style="opacity:0.65;font-size:13px;">You have no petals listed right now.</p>';
+      return;
+    }
+
+    mine.forEach(listing => {
+      const rar = RARITIES.at(listing.rarity);
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${rar.color};border-radius:12px;padding:14px;`;
+
+      const offersHTML = (!listing.offers || !listing.offers.length)
+        ? '<div style="font-size:12px;opacity:0.65;margin-top:8px;">No offers yet. Players can bid from the Browse page!</div>'
+        : '<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">' +
+          listing.offers.map((off, oIdx) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.08);padding:8px 10px;border-radius:8px;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:13px;">👤 <b>${off.buyer}</b> offers <b style="color:#ffd60a;">${off.stars.toLocaleString()}⭐</b></span>
+              <div style="display:flex;gap:6px;">
+                <button class="sell-btn" data-act="accept" data-lid="${listing.id}" data-oidx="${oIdx}" style="background:#2d6a4f;padding:5px 10px;font-size:12px;">✓ Accept</button>
+                <button class="sell-btn" data-act="decline" data-lid="${listing.id}" data-oidx="${oIdx}" style="background:#9b2226;padding:5px 10px;font-size:12px;">✕ Decline</button>
+              </div>
+            </div>
+          `).join('') + '</div>';
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:15px;font-weight:bold;">
+            <span style="color:${rar.color};">${listing.qty}x ${rar.name} ${listing.petal}</span>
+          </div>
+          <button class="sell-btn" data-act="cancel" data-lid="${listing.id}" style="background:#444;padding:5px 10px;font-size:11px;">Cancel Listing</button>
+        </div>
+        ${offersHTML}
+      `;
+      wrap.appendChild(card);
+    });
+
+    wrap.querySelectorAll('button[data-act]').forEach(btn => {
+      btn.onclick = () => {
+        const act = btn.getAttribute('data-act');
+        const lid = btn.getAttribute('data-lid');
+        const oIdx = Number(btn.getAttribute('data-oidx'));
+        const list = window.getMarketListings();
+        const lIndex = list.findIndex(x => x.id === lid);
+        if (lIndex < 0) return;
+        const item = list.at(lIndex);
+
+        if (act === 'cancel') {
+          const k = `${item.petal}:${item.rarity}`;
+          inventory[k] = (inventory[k] || 0) + item.qty;
+          list.splice(lIndex, 1);
+          window.saveMarketListings(list);
+          window.syncAccountAfterMarketChange();
+          renderCustomers();
+          if (typeof renderVault === 'function') renderVault();
+          window.renderSellDashboard();
+        } else if (act === 'decline') {
+          item.offers.splice(oIdx, 1);
+          window.saveMarketListings(list);
+          window.renderSellDashboard();
+        } else if (act === 'accept') {
+          const chosenOffer = item.offers.at(oIdx);
+          if (!chosenOffer) return;
+          stars += chosenOffer.stars;
+          try {
+            const accs = JSON.parse(localStorage.getItem('florr_merchant_accounts_v1')) || {};
+            if (accs[chosenOffer.buyer] && accs[chosenOffer.buyer].data) {
+              const bData = accs[chosenOffer.buyer].data;
+              bData.stars = Math.max(0, (bData.stars || 0) - chosenOffer.stars);
+              const pk = `${item.petal}:${item.rarity}`;
+              bData.inventory[pk] = (bData.inventory[pk] || 0) + item.qty;
+              localStorage.setItem('florr_merchant_accounts_v1', JSON.stringify(accs));
+            }
+          } catch (e) {}
+          list.splice(lIndex, 1);
+          window.saveMarketListings(list);
+          window.syncAccountAfterMarketChange();
+          renderCustomers();
+          if (typeof renderVault === 'function') renderVault();
+          window.renderSellDashboard();
+          alert(`Accepted ${chosenOffer.buyer}'s offer of ${chosenOffer.stars.toLocaleString()}⭐!`);
+        }
+      };
+    });
+  };
+
+  document.getElementById('create-listing-btn').onclick = () => {
+    const key = document.getElementById('sell-petal-select').value;
+    const qty = Math.max(1, Math.floor(Number(document.getElementById('sell-qty-input').value) || 1));
+    if (!key || (inventory[key] || 0) < qty) {
+      alert('Not enough of that petal in your vault!');
+      return;
+    }
+    const parts = key.split(':');
+    inventory[key] -= qty;
+    const list = window.getMarketListings();
+    list.unshift({
+      id: 'mkt_' + Date.now() + Math.random(),
+      seller: window.getActiveUsername(),
+      petal: parts.at(0),
+      rarity: Number(parts.at(1)),
+      qty,
+      offers: new Array()
+    });
+    window.saveMarketListings(list);
+    window.syncAccountAfterMarketChange();
+    renderCustomers();
+    if (typeof renderVault === 'function') renderVault();
+    window.renderSellDashboard();
+  };
+
+  const sellBtn = document.getElementById('bottom-sell-btn');
+  if (sellBtn) {
+    sellBtn.onclick = () => {
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      const layer = document.getElementById('shop-sticker-layer');
+      if (layer) layer.style.display = 'none';
+      sellPage.style.display = 'block';
+      window.renderSellDashboard();
+    };
+  }
+
+  document.getElementById('close-sell-page-btn').onclick = () => {
+    sellPage.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+    if (window.drawStickers) window.drawStickers();
+  };
+})();
+</script>
+<!-- CHUNK 9D: "🔍 BROWSE" PLAYER MARKET & STAR OFFER BIDDING -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="browse-market-page" style="display:none;min-height:100vh;background:#121715;padding:20px;">
+      <div style="max-width:940px;margin:0 auto;background:#1b221f;border:2px solid #e0aaff;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="color:#e0aaff;">🔍 Browse Player Market</h2>
+            <p style="font-size:12px;opacity:0.8;">See petals listed by other players and submit a Star offer!</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="background:rgba(0,0,0,0.4);padding:7px 14px;border-radius:10px;font-weight:bold;">⭐ <span id="browse-star-count">150</span></div>
+            <button id="back-to-sell-btn" class="sell-btn" style="background:#3a4440;">← Back to Sell</button>
+          </div>
+        </div>
+
+        <div id="browse-listings-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:14px;"></div>
+      </div>
+    </div>
+  `);
+
+  const sellPage = document.getElementById('player-sell-page');
+  const browsePage = document.getElementById('browse-market-page');
+
+  function renderBrowseMarket() {
+    document.getElementById('browse-star-count').textContent = stars.toLocaleString();
+    const grid = document.getElementById('browse-listings-grid');
+    grid.innerHTML = '';
+
+    const me = window.getActiveUsername();
+    const listings = window.getMarketListings();
+
+    if (!listings.length) {
+      grid.innerHTML = '<p style="opacity:0.65;font-size:13px;grid-column:1/-1;">No petals for sale right now. List one in the Sell tab!</p>';
+      return;
+    }
+
+    listings.forEach(item => {
+      const rar = RARITIES.at(item.rarity);
+      const isMine = item.seller === me;
+      const myExistingOffer = (item.offers || new Array()).find(o => o.buyer === me);
+
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${rar.color};border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;`;
+
+      let actionHTML = '';
+      if (isMine) {
+        actionHTML = `<div style="margin-top:10px;padding:7px;background:rgba(255,214,10,0.12);border-radius:8px;font-size:12px;color:#ffd60a;text-align:center;">★ Your Listing (${(item.offers || new Array()).length} offers)</div>`;
+      } else {
+        actionHTML = `
+          <div style="margin-top:10px;">
+            ${myExistingOffer ? `<div style="font-size:11px;color:#7eef6d;margin-bottom:5px;">Current offer: <b>${myExistingOffer.stars.toLocaleString()}⭐</b></div>` : ''}
+            <div style="display:flex;gap:6px;">
+              <input type="number" min="1" placeholder="Stars..." style="flex:1;min-width:0;padding:7px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;font-size:13px;" />
+              <button class="sell-btn" style="background:#7b2cbf;padding:7px 11px;font-size:12px;">Offer</button>
+            </div>
+          </div>
+        `;
+      }
+
+      card.innerHTML = `
+        <div>
+          <div style="font-size:12px;opacity:0.8;margin-bottom:4px;">Seller: <b>👤 ${item.seller}</b></div>
+          <div style="font-size:16px;font-weight:bold;color:${rar.color};">
+            ${item.qty}x ${rar.name} ${item.petal}
+          </div>
+        </div>
+        ${actionHTML}
+      `;
+
+      if (!isMine) {
+        const inp = card.querySelector('input');
+        const btn = card.querySelector('button');
+        btn.onclick = () => {
+          const offerAmt = Math.floor(Number(inp.value) || 0);
+          if (offerAmt < 1) { alert('Enter a valid Star amount!'); return; }
+          if (offerAmt > stars) { alert(`You only have ${stars.toLocaleString()}⭐!`); return; }
+
+          const all = window.getMarketListings();
+          const target = all.find(x => x.id === item.id);
+          if (!target) { renderBrowseMarket(); return; }
+          if (!Array.isArray(target.offers)) target.offers = new Array();
+
+          const existingIdx = target.offers.findIndex(o => o.buyer === me);
+          const newOffer = { buyer: me, stars: offerAmt, time: Date.now() };
+          if (existingIdx >= 0) target.offers[existingIdx] = newOffer;
+          else target.offers.push(newOffer);
+
+          window.saveMarketListings(all);
+          renderBrowseMarket();
+          alert(`Sent offer of ${offerAmt.toLocaleString()}⭐ to ${item.seller}!`);
+        };
+      }
+
+      grid.appendChild(card);
+    });
+  }
+
+  const openBrowseBtn = document.getElementById('open-browse-market-btn');
+  if (openBrowseBtn) {
+    openBrowseBtn.onclick = () => {
+      if (sellPage) sellPage.style.display = 'none';
+      browsePage.style.display = 'block';
+      renderBrowseMarket();
+    };
+  }
+
+  document.getElementById('back-to-sell-btn').onclick = () => {
+    browsePage.style.display = 'none';
+    if (sellPage) sellPage.style.display = 'block';
+    if (window.renderSellDashboard) window.renderSellDashboard();
+  };
+})();
+</script>
 
