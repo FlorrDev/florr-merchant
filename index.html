@@ -4018,5 +4018,39 @@
   }
 })();
 </script>
+<!-- CHUNK 19: AUTO-COMPRESS IMAGES TO PREVENT IPAD STORAGE WIPE -->
+<script>
+(function() {
+  const origReadAsDataURL = FileReader.prototype.readAsDataURL;
+  FileReader.prototype.readAsDataURL = function(file) {
+    if (file && file.type && file.type.startsWith('image/')) {
+      const readerSelf = this;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = function() {
+        const maxDim = 900;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const compressed = canvas.toDataURL('image/jpeg', 0.72);
+        Object.defineProperty(readerSelf, 'result', { value: compressed });
+        if (typeof readerSelf.onload === 'function') {
+          readerSelf.onload({ target: readerSelf });
+        }
+      };
+      img.src = url;
+      return;
+    }
+    return origReadAsDataURL.apply(this, arguments);
+  };
+})();
+</script>
 
 
