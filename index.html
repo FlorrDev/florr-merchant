@@ -3056,5 +3056,112 @@
   attachProfileTriggers();
 })();
 </script>
+<!-- CHUNK 12 (VERIFIED): SAFE ACCOUNT AUTO-SAVE & SESSION RESTORE -->
+<script>
+(function() {
+  const ACC_KEY = 'florr_merchant_accounts_v1';
+  const CUR_KEY = 'florr_merchant_active_user_v1';
+  let isReadyToSave = false;
+
+  window.forceSaveAccountNow = function() {
+    if (!isReadyToSave) return;
+    const activeUser = localStorage.getItem(CUR_KEY);
+    if (!activeUser) return;
+    try {
+      const accs = JSON.parse(localStorage.getItem(ACC_KEY)) || {};
+      if (!accs[activeUser]) return;
+      accs[activeUser].data = {
+        stars: stars,
+        inventory: { ...inventory },
+        orders: JSON.parse(JSON.stringify(orders)),
+        themes: window.pThemes ? JSON.parse(JSON.stringify(window.pThemes)) : { owned: new Array('default'), activeId: 'default', custom: null },
+        stickers: window.pStickers ? JSON.parse(JSON.stringify(window.pStickers)) : { owned: new Array(), placed: new Array() }
+      };
+      localStorage.setItem(ACC_KEY, JSON.stringify(accs));
+    } catch (e) {}
+  };
+
+  window.forceLoadAccountNow = function(username) {
+    if (!username) return;
+    try {
+      const accs = JSON.parse(localStorage.getItem(ACC_KEY)) || {};
+      const uObj = accs[username];
+      if (!uObj || !uObj.data) return;
+
+      if (typeof uObj.data.stars === 'number') stars = uObj.data.stars;
+      if (uObj.data.inventory) inventory = { ...uObj.data.inventory };
+      if (Array.isArray(uObj.data.orders) && uObj.data.orders.length) {
+        orders = JSON.parse(JSON.stringify(uObj.data.orders));
+      }
+
+      if (window.pThemes) {
+        window.pThemes = uObj.data.themes
+          ? JSON.parse(JSON.stringify(uObj.data.themes))
+          : { owned: new Array('default'), activeId: 'default', custom: null };
+        if (window.savePT) window.savePT();
+        if (window.applyThemeNow) window.applyThemeNow();
+      }
+
+      if (window.pStickers) {
+        window.pStickers = uObj.data.stickers
+          ? JSON.parse(JSON.stringify(uObj.data.stickers))
+          : { owned: new Array(), placed: new Array() };
+        if (window.savePS) window.savePS();
+        if (window.drawStickers) window.drawStickers();
+      }
+
+      const btn = document.getElementById('acc-trigger-btn');
+      if (btn) btn.textContent = `👤 ${username}`;
+      renderCustomers();
+      if (typeof renderVault === 'function') renderVault();
+      if (window.updateNotifBadge) window.updateNotifBadge();
+    } catch (e) {}
+  };
+
+  // 1. Restore saved account FIRST before enabling auto-save
+  const savedUser = localStorage.getItem(CUR_KEY);
+  if (savedUser) {
+    window.forceLoadAccountNow(savedUser);
+  }
+  isReadyToSave = true;
+
+  // 2. Hook Login, Sign Up & Logout buttons cleanly
+  const loginBtn = document.getElementById('acc-login-btn');
+  if (loginBtn) {
+    const oldLogin = loginBtn.onclick;
+    loginBtn.onclick = function() {
+      if (oldLogin) oldLogin();
+      const u = localStorage.getItem(CUR_KEY);
+      if (u) window.forceLoadAccountNow(u);
+    };
+  }
+
+  const signupBtn = document.getElementById('acc-signup-btn');
+  if (signupBtn) {
+    const oldSignup = signupBtn.onclick;
+    signupBtn.onclick = function() {
+      if (oldSignup) oldSignup();
+      window.forceSaveAccountNow();
+      if (window.updateNotifBadge) window.updateNotifBadge();
+    };
+  }
+
+  const logoutBtn = document.getElementById('acc-logout-btn');
+  if (logoutBtn) {
+    const oldLogout = logoutBtn.onclick;
+    logoutBtn.onclick = function() {
+      window.forceSaveAccountNow();
+      if (oldLogout) oldLogout();
+      if (window.updateNotifBadge) window.updateNotifBadge();
+    };
+  }
+
+  // 3. Safe auto-save after any click or page refresh
+  document.addEventListener('click', () => {
+    setTimeout(window.forceSaveAccountNow, 80);
+  });
+  window.addEventListener('beforeunload', window.forceSaveAccountNow);
+})();
+</script>
 
 
