@@ -833,3 +833,456 @@
   };
 })();
 </script>
+<!-- CHUNK 7A: EXCLUSIVE PETAL ADMIN + INNER THEME STAR -->
+<script id="baked-admin-data" type="application/json">{"petals":[],"themes":[{"id":"default","name":"Garden Classic","bg":"","price":0}]}</script>
+<script>
+(function() {
+  const ADMIN_KEY = 'florr_merchant_admin_v2';
+  let baked = { petals: new Array(), themes: new Array({ id: 'default', name: 'Garden Classic', bg: '', price: 0 }) };
+  try {
+    const el = document.getElementById('baked-admin-data');
+    if (el && el.textContent) baked = JSON.parse(el.textContent);
+  } catch (e) {}
+
+  window.adminData = {
+    petals: new Array(...(baked.petals || new Array())),
+    themes: new Array(...(baked.themes || new Array({ id: 'default', name: 'Garden Classic', bg: '', price: 0 })))
+  };
+  try {
+    const saved = localStorage.getItem(ADMIN_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.petals) window.adminData.petals = parsed.petals;
+      if (parsed.themes && parsed.themes.length) window.adminData.themes = parsed.themes;
+    }
+  } catch (e) {}
+
+  window.saveAdminData = function() {
+    localStorage.setItem(ADMIN_KEY, JSON.stringify(window.adminData));
+  };
+
+  window.syncExclusivePetals = function() {
+    window.adminData.petals.forEach(p => {
+      if (typeof PETAL_NAMES !== 'undefined' && !PETAL_NAMES.includes(p)) {
+        PETAL_NAMES.push(p);
+      }
+    });
+  };
+  window.syncExclusivePetals();
+
+  // Inject exclusive petals into the 9-tab Petal Shop whenever it opens
+  const openShopBtn = document.getElementById('open-petal-shop-btn');
+  if (openShopBtn) {
+    const prevShopOpen = openShopBtn.onclick;
+    openShopBtn.onclick = function() {
+      window.syncExclusivePetals();
+      if (prevShopOpen) prevShopOpen();
+
+      const addExclusivesToGrid = () => {
+        const grid = document.getElementById('shop-petals-grid');
+        if (!grid) return;
+        const tabs = Array.from(document.querySelectorAll('#shop-rarity-tabs button'));
+        const rIdx = Math.max(0, tabs.findIndex(b => b.style.color === 'rgb(17, 17, 17)' || b.style.color === '#111'));
+        const prices = new Array(5, 10, 25, 60, 100, 125, 150, 200, 500);
+        const rar = RARITIES.at(rIdx);
+        const price = prices.at(rIdx);
+
+        window.adminData.petals.forEach(petal => {
+          if (grid.querySelector(`[data-excl="${petal}"]`)) return;
+          const owned = inventory[`${petal}:${rIdx}`] || 0;
+          const card = document.createElement('div');
+          card.setAttribute('data-excl', petal);
+          card.style.cssText = `background:rgba(255,214,10,0.08);border:2px solid ${rar.color};border-radius:12px;padding:10px;text-align:center;`;
+          card.innerHTML = `
+            <div style="font-size:10px;color:#ffd60a;font-weight:bold;">★ EXCLUSIVE</div>
+            <div style="font-weight:bold;font-size:14px;">${petal}</div>
+            <div style="color:${rar.color};font-size:12px;font-weight:bold;">${rar.name}</div>
+            <div style="font-size:11px;opacity:0.85;margin:4px 0 8px;">In Vault: <b>${owned}</b></div>
+            <button class="sell-btn" style="width:100%;padding:6px;font-size:12px;" ${stars >= price ? '' : 'disabled'}>Buy (${price}⭐)</button>
+          `;
+          card.querySelector('button').onclick = () => {
+            if (stars < price) return;
+            stars -= price;
+            inventory[`${petal}:${rIdx}`] = (inventory[`${petal}:${rIdx}`] || 0) + 1;
+            document.getElementById('shop-star-count').textContent = stars.toLocaleString();
+            document.getElementById('shop-toast').innerHTML = `✅ Bought 1x <span style="color:${rar.color};font-weight:bold;">${rar.name} ${petal}</span>!`;
+            renderCustomers();
+            if (typeof renderVault === 'function') renderVault();
+            addExclusivesToGrid();
+          };
+          grid.prepend(card);
+        });
+      };
+
+      addExclusivesToGrid();
+      document.querySelectorAll('#shop-rarity-tabs button').forEach(btn => {
+        const oldClick = btn.onclick;
+        btn.onclick = function() {
+          if (oldClick) oldClick();
+          addExclusivesToGrid();
+        };
+      });
+    };
+  }
+
+  // Replace Admin Dashboard with Exclusive Petal Admin + Inner Theme Star
+  const dash = document.getElementById('admin-dashboard-page');
+  if (dash) {
+    dash.innerHTML = `
+      <div style="max-width:720px;margin:0 auto;background:#1b221f;border:2px solid #ffd60a;border-radius:16px;padding:22px;">
+        <div id="admin-petals-view">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:18px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <h2 style="color:#ffd60a;">🌸 Exclusive Petal Admin</h2>
+              <button id="inner-theme-star" title="Theme Manager" style="background:none;border:1px solid #ffd60a;color:#ffd60a;border-radius:8px;padding:4px 10px;font-size:15px;cursor:pointer;">★ Themes</button>
+            </div>
+            <button id="admin-exit-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+          </div>
+
+          <p style="font-size:13px;opacity:0.85;margin-bottom:12px;">Type a petal name to add it to the <b>9-Tab Shop</b> and allow <b>Customers</b> to ask for it:</p>
+          <div style="display:flex;gap:8px;margin-bottom:16px;">
+            <input id="new-excl-input" type="text" placeholder="e.g. Snowflake, Candy Cane, Pumpkin..." style="flex:1;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+            <button id="add-excl-btn" class="sell-btn">+ Add Petal</button>
+          </div>
+
+          <div id="excl-petals-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;"></div>
+          <button id="export-admin-btn" class="sell-btn" style="background:#7b2cbf;">⬇ Download Updated index.html (For All Users)</button>
+        </div>
+
+        <div id="admin-themes-view" style="display:none;"></div>
+      </div>
+    `;
+
+    function renderExclList() {
+      const list = document.getElementById('excl-petals-list');
+      list.innerHTML = '';
+      if (!window.adminData.petals.length) {
+        list.innerHTML = '<span style="opacity:0.6;font-size:13px;">No exclusive petals added yet.</span>';
+        return;
+      }
+      window.adminData.petals.forEach((p, i) => {
+        const tag = document.createElement('div');
+        tag.style.cssText = 'background:rgba(255,214,10,0.15);border:1px solid #ffd60a;padding:6px 12px;border-radius:999px;font-size:13px;display:flex;align-items:center;gap:8px;';
+        tag.innerHTML = `<span>🌸 <b>${p}</b></span><button style="background:none;border:none;color:#ff6b6b;font-weight:bold;cursor:pointer;">✕</button>`;
+        tag.querySelector('button').onclick = () => {
+          window.adminData.petals.splice(i, 1);
+          window.saveAdminData();
+          renderExclList();
+        };
+        list.appendChild(tag);
+      });
+    }
+
+    document.getElementById('add-excl-btn').onclick = () => {
+      const inp = document.getElementById('new-excl-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!window.adminData.petals.includes(val)) {
+        window.adminData.petals.push(val);
+        window.saveAdminData();
+        window.syncExclusivePetals();
+      }
+      inp.value = '';
+      renderExclList();
+    };
+
+    document.getElementById('admin-exit-btn').onclick = () => {
+      dash.style.display = 'none';
+      document.querySelector('header').style.display = 'flex';
+      document.querySelector('.main').style.display = 'grid';
+    };
+
+    window.exportAdminHTML = function() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelector('header').style.display = 'flex';
+      clone.querySelector('.main').style.display = 'grid';
+      clone.querySelector('#admin-dashboard-page').style.display = 'none';
+      clone.querySelector('#star-pw-screen').style.display = 'none';
+      const custP = clone.querySelector('#player-customize-page');
+      if (custP) custP.style.display = 'none';
+      clone.querySelector('#baked-admin-data').textContent = JSON.stringify(window.adminData);
+      const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'index.html';
+      a.click();
+    };
+    document.getElementById('export-admin-btn').onclick = window.exportAdminHTML;
+
+    const prevUnlock = document.getElementById('star-pw-go').onclick;
+    document.getElementById('star-pw-go').onclick = function() {
+      if (prevUnlock) prevUnlock();
+      document.getElementById('admin-petals-view').style.display = 'block';
+      document.getElementById('admin-themes-view').style.display = 'none';
+      renderExclList();
+    };
+  }
+})();
+</script>
+<!-- CHUNK 7B-1: INNER STAR ADMIN THEME CREATOR -->
+<script>
+(function() {
+  const adminThemesView = document.getElementById('admin-themes-view');
+  if (!adminThemesView) return;
+
+  adminThemesView.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:18px;">
+      <h2 style="color:#ffd60a;">★ Admin Theme Creator</h2>
+      <button id="back-to-petal-admin" class="sell-btn" style="background:#3a4440;">← Back to Petal Admin</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 140px;gap:10px;margin-bottom:10px;">
+      <input id="adm-theme-name" type="text" placeholder="Theme Name (e.g. Winter Event)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+      <input id="adm-theme-price" type="number" min="0" placeholder="Price (0 = Free)" style="padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+    </div>
+    <input id="adm-theme-file" type="file" accept="image/*" style="width:100%;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;" />
+    <button id="adm-add-theme-btn" class="sell-btn" style="margin-bottom:18px;">+ Add Theme for Players</button>
+
+    <h3 style="font-size:14px;margin-bottom:10px;color:#ffd60a;">Themes in Player Store:</h3>
+    <div id="adm-themes-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;"></div>
+
+    <button id="export-admin-btn-2" class="sell-btn" style="background:#7b2cbf;">⬇ Download Updated index.html (For All Users)</button>
+  `;
+
+  let pendingBg = '';
+  document.getElementById('adm-theme-file').addEventListener('change', e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { pendingBg = ev.target.result; };
+    r.readAsDataURL(f);
+  });
+
+  function renderAdminThemeList() {
+    const list = document.getElementById('adm-themes-list');
+    list.innerHTML = '';
+    window.adminData.themes.forEach((t, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.4);padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);';
+      row.innerHTML = `
+        <div><b>${t.name}</b> • <span style="color:#ffd60a;">${t.price === 0 ? 'Free (Default)' : t.price + '⭐'}</span></div>
+        ${t.id !== 'default' ? '<button class="sell-btn" style="background:#9b2226;padding:4px 10px;font-size:11px;">Delete</button>' : '<span style="font-size:11px;opacity:0.6;">Built-in</span>'}
+      `;
+      const del = row.querySelector('button');
+      if (del) {
+        del.onclick = () => {
+          window.adminData.themes.splice(idx, 1);
+          window.saveAdminData();
+          renderAdminThemeList();
+        };
+      }
+      list.appendChild(row);
+    });
+  }
+
+  document.getElementById('adm-add-theme-btn').onclick = () => {
+    const name = document.getElementById('adm-theme-name').value.trim();
+    const price = Math.max(0, Number(document.getElementById('adm-theme-price').value) || 0);
+    if (!name) { alert('Enter a theme name!'); return; }
+    window.adminData.themes.push({ id: 'theme_' + Date.now(), name, bg: pendingBg, price });
+    pendingBg = '';
+    document.getElementById('adm-theme-name').value = '';
+    document.getElementById('adm-theme-price').value = '';
+    document.getElementById('adm-theme-file').value = '';
+    window.saveAdminData();
+    renderAdminThemeList();
+  };
+
+  const innerStar = document.getElementById('inner-theme-star');
+  if (innerStar) {
+    innerStar.onclick = () => {
+      document.getElementById('admin-petals-view').style.display = 'none';
+      adminThemesView.style.display = 'block';
+      renderAdminThemeList();
+    };
+  }
+
+  document.getElementById('back-to-petal-admin').onclick = () => {
+    adminThemesView.style.display = 'none';
+    document.getElementById('admin-petals-view').style.display = 'block';
+  };
+
+  document.getElementById('export-admin-btn-2').onclick = () => {
+    if (window.exportAdminHTML) window.exportAdminHTML();
+  };
+})();
+</script>
+<!-- CHUNK 7B-2: TOP-LEFT PLAYER CUSTOMIZE STORE & 1,000 STAR UPLOAD -->
+<script>
+(function() {
+  const PLAYER_THEME_KEY = 'florr_merchant_player_themes_v2';
+
+  let playerThemes = {
+    owned: new Array('default'),
+    activeId: 'default',
+    custom: null
+  };
+  try {
+    const saved = localStorage.getItem(PLAYER_THEME_KEY);
+    if (saved) playerThemes = JSON.parse(saved);
+  } catch (e) {}
+
+  function savePlayerThemes() {
+    localStorage.setItem(PLAYER_THEME_KEY, JSON.stringify(playerThemes));
+  }
+
+  function applyCurrentTheme() {
+    const badge = document.getElementById('theme-name');
+    let chosen = null;
+    if (playerThemes.activeId === 'custom' && playerThemes.custom) {
+      chosen = playerThemes.custom;
+    } else if (window.adminData && window.adminData.themes) {
+      chosen = window.adminData.themes.find(t => t.id === playerThemes.activeId) || window.adminData.themes.at(0);
+    }
+    if (!chosen) return;
+    if (badge) badge.textContent = chosen.name || 'Garden Classic';
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+    document.body.style.backgroundImage = chosen.bg
+      ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${chosen.bg}")`
+      : 'none';
+  }
+  applyCurrentTheme();
+
+  // 1. Add "🎨 Customize" button to top-left header
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('player-customize-btn')) {
+    const btn = document.createElement('button');
+    btn.id = 'player-customize-btn';
+    btn.className = 'sell-btn';
+    btn.style.cssText = 'background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 11px;font-size:12px;';
+    btn.textContent = '🎨 Customize';
+    leftHead.appendChild(btn);
+  }
+
+  // 2. Build the Player Customize Page
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="player-customize-page" style="display:none;min-height:100vh;background:#121715;padding:20px;">
+      <div style="max-width:920px;margin:0 auto;background:#1b221f;border:2px solid #7eef6d;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="color:#7eef6d;">🎨 Shop Themes & Customization</h2>
+            <p style="font-size:12px;opacity:0.8;">Equip free themes, buy themes with Stars, or upload your own!</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="background:rgba(0,0,0,0.4);padding:7px 14px;border-radius:10px;font-weight:bold;">⭐ <span id="cust-star-count">150</span></div>
+            <button id="close-customize-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+          </div>
+        </div>
+
+        <h3 style="font-size:14px;margin-bottom:10px;color:#ffd60a;">Available Themes</h3>
+        <div id="player-themes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:22px;"></div>
+
+        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:16px;">
+          <h3 style="font-size:15px;color:#ffd60a;margin-bottom:6px;">✨ Upload Your Own Custom Theme (1,000⭐)</h3>
+          <p style="font-size:12px;opacity:0.8;margin-bottom:10px;">Pay 1,000 Stars to upload your own background image and custom theme name.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+            <input id="player-custom-name" type="text" placeholder="Your Custom Theme Name" style="padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+            <input id="player-custom-file" type="file" accept="image/*" style="padding:8px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+          </div>
+          <button id="buy-custom-theme-btn" class="sell-btn" style="background:#7b2cbf;">Pay 1,000⭐ & Apply Custom Theme</button>
+        </div>
+      </div>
+    </div>
+  `);
+
+  const custPage = document.getElementById('player-customize-page');
+  const header = document.querySelector('header');
+  const main = document.querySelector('.main');
+
+  function renderPlayerThemeStore() {
+    document.getElementById('cust-star-count').textContent = stars.toLocaleString();
+    const grid = document.getElementById('player-themes-grid');
+    grid.innerHTML = '';
+
+    window.adminData.themes.forEach(t => {
+      const owned = t.price === 0 || playerThemes.owned.includes(t.id);
+      const equipped = playerThemes.activeId === t.id;
+      const btnText = equipped ? '✓ Equipped' : owned ? 'Equip' : 'Buy (' + t.price + '⭐)';
+
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${equipped ? '#ffd60a' : 'rgba(255,255,255,0.2)'};border-radius:12px;overflow:hidden;`;
+      card.innerHTML = `
+        <div style="height:85px;background-color:#1c8c52;background-size:cover;background-position:center;${t.bg ? `background-image:url('${t.bg}')` : ''}"></div>
+        <div style="padding:10px;text-align:center;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${t.name}</div>
+          <button class="sell-btn" style="width:100%;padding:6px;font-size:12px;${equipped ? 'background:#2d6a4f;' : ''}" ${!owned && stars < t.price ? 'disabled' : ''}>${btnText}</button>
+        </div>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (!owned) {
+          if (stars < t.price) return;
+          stars -= t.price;
+          playerThemes.owned.push(t.id);
+          renderCustomers();
+        }
+        playerThemes.activeId = t.id;
+        savePlayerThemes();
+        applyCurrentTheme();
+        renderPlayerThemeStore();
+      };
+      grid.appendChild(card);
+    });
+
+    if (playerThemes.custom) {
+      const ct = playerThemes.custom;
+      const equipped = playerThemes.activeId === 'custom';
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${equipped ? '#ffd60a' : '#7b2cbf'};border-radius:12px;overflow:hidden;`;
+      card.innerHTML = `
+        <div style="height:85px;background-color:#1c8c52;background-size:cover;background-position:center;${ct.bg ? `background-image:url('${ct.bg}')` : ''}"></div>
+        <div style="padding:10px;text-align:center;">
+          <div style="font-weight:bold;font-size:14px;margin-bottom:6px;">✨ ${ct.name}</div>
+          <button class="sell-btn" style="width:100%;padding:6px;font-size:12px;background:#2d6a4f;">${equipped ? '✓ Equipped' : 'Equip Custom'}</button>
+        </div>
+      `;
+      card.querySelector('button').onclick = () => {
+        playerThemes.activeId = 'custom';
+        savePlayerThemes();
+        applyCurrentTheme();
+        renderPlayerThemeStore();
+      };
+      grid.appendChild(card);
+    }
+  }
+
+  let pendingPlayerBg = '';
+  document.getElementById('player-custom-file').addEventListener('change', e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { pendingPlayerBg = ev.target.result; };
+    r.readAsDataURL(f);
+  });
+
+  document.getElementById('buy-custom-theme-btn').onclick = () => {
+    if (stars < 1000) { alert('You need 1,000 Stars to upload a custom theme!'); return; }
+    const name = document.getElementById('player-custom-name').value.trim() || 'My Custom Shop';
+    stars -= 1000;
+    playerThemes.custom = { name, bg: pendingPlayerBg };
+    playerThemes.activeId = 'custom';
+    savePlayerThemes();
+    applyCurrentTheme();
+    renderCustomers();
+    renderPlayerThemeStore();
+    alert('Custom theme unlocked & equipped!');
+  };
+
+  const custBtn = document.getElementById('player-customize-btn');
+  if (custBtn) {
+    custBtn.onclick = () => {
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      custPage.style.display = 'block';
+      renderPlayerThemeStore();
+    };
+  }
+
+  document.getElementById('close-customize-btn').onclick = () => {
+    custPage.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+  };
+})();
+</script>
