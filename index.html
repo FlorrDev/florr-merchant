@@ -1623,3 +1623,304 @@
   };
 })();
 </script>
+<!-- RESCUE 1/4: CLEAN STRAY TEXT + RESTORE TOP-LEFT CUSTOMIZE BUTTON -->
+<script>
+(function() {
+  // 1. Wipe any stray raw JS code text sitting outside <script> tags
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+  const badNodes = new Array();
+  let node;
+  while ((node = walker.nextNode())) {
+    const tag = node.parentElement ? node.parentElement.tagName : '';
+    if (tag !== 'SCRIPT' && tag !== 'STYLE') {
+      const txt = node.nodeValue || '';
+      if (txt.includes('document.getElementById') || txt.includes('renderExclList') || txt.includes('prevUnlock') || txt.includes('custPage.style')) {
+        badNodes.push(node);
+      }
+    }
+  }
+  badNodes.forEach(n => { n.nodeValue = ''; });
+
+  // 2. Remove any half-broken old customize pages
+  const oldCust = document.getElementById('player-customize-page');
+  if (oldCust) oldCust.remove();
+  const oldLayer = document.getElementById('shop-sticker-layer');
+  if (oldLayer) oldLayer.remove();
+
+  // 3. Put the "🎨 Customize" button back in the top-left header
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('player-customize-btn')) {
+    const btn = document.createElement('button');
+    btn.id = 'player-customize-btn';
+    btn.className = 'sell-btn';
+    btn.style.cssText = 'background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 11px;font-size:12px;';
+    btn.textContent = '🎨 Customize';
+    leftHead.appendChild(btn);
+  }
+})();
+</script>
+<!-- RESCUE 2/4: THEME & STICKER STATE + DRAG-AND-DROP LAYER -->
+<script>
+(function() {
+  const P_THEME_KEY = 'florr_merchant_player_themes_v2';
+  const P_STICKER_KEY = 'florr_merchant_placed_stickers_v1';
+
+  window.pThemes = { owned: new Array('default'), activeId: 'default', custom: null };
+  try { const s = localStorage.getItem(P_THEME_KEY); if (s) window.pThemes = JSON.parse(s); } catch (e) {}
+
+  window.pStickers = { owned: new Array(), placed: new Array() };
+  try { const s = localStorage.getItem(P_STICKER_KEY); if (s) window.pStickers = JSON.parse(s); } catch (e) {}
+
+  window.savePT = function() { localStorage.setItem(P_THEME_KEY, JSON.stringify(window.pThemes)); };
+  window.savePS = function() { localStorage.setItem(P_STICKER_KEY, JSON.stringify(window.pStickers)); };
+
+  window.getAdminThemes = function() {
+    return (window.adminData && Array.isArray(window.adminData.themes) && window.adminData.themes.length)
+      ? window.adminData.themes
+      : new Array({ id: 'default', name: 'Garden Classic', bg: '', price: 0 });
+  };
+  window.getAdminStickers = function() {
+    return (window.adminData && Array.isArray(window.adminData.stickers))
+      ? window.adminData.stickers
+      : new Array();
+  };
+
+  window.applyThemeNow = function() {
+    const badge = document.getElementById('theme-name');
+    const list = window.getAdminThemes();
+    const chosen = (window.pThemes.activeId === 'custom' && window.pThemes.custom)
+      ? window.pThemes.custom
+      : (list.find(t => t.id === window.pThemes.activeId) || list.at(0));
+    if (!chosen) return;
+    if (badge) badge.textContent = chosen.name || 'Garden Classic';
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+    document.body.style.backgroundImage = chosen.bg
+      ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${chosen.bg}")`
+      : 'none';
+  };
+  window.applyThemeNow();
+
+  window.editStickers = false;
+  const layer = document.createElement('div');
+  layer.id = 'shop-sticker-layer';
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:20;';
+  document.body.appendChild(layer);
+
+  window.drawStickers = function() {
+    layer.innerHTML = '';
+    const hdr = document.querySelector('header');
+    layer.style.display = (hdr && hdr.style.display !== 'none') ? 'block' : 'none';
+
+    window.pStickers.placed.forEach((st, idx) => {
+      const box = document.createElement('div');
+      box.style.cssText = `position:absolute;left:${st.x}px;top:${st.y}px;width:${st.size || 74}px;height:${st.size || 74}px;pointer-events:auto;cursor:grab;user-select:none;touch-action:none;border:${window.editStickers ? '2px dashed #ffd60a' : 'none'};border-radius:10px;`;
+      box.innerHTML = `<img src="${st.img}" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" />`;
+
+      if (window.editStickers) {
+        const xBtn = document.createElement('button');
+        xBtn.textContent = '✕';
+        xBtn.style.cssText = 'position:absolute;top:-10px;right:-10px;background:#9b2226;color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:11px;font-weight:bold;cursor:pointer;';
+        xBtn.onclick = e => { e.stopPropagation(); window.pStickers.placed.splice(idx, 1); window.savePS(); window.drawStickers(); };
+        box.appendChild(xBtn);
+      }
+
+      let drag = false, ox = 0, oy = 0;
+      const down = (x, y) => { drag = true; ox = x - st.x; oy = y - st.y; box.style.cursor = 'grabbing'; };
+      const move = (x, y) => {
+        if (!drag) return;
+        st.x = Math.max(0, Math.min(window.innerWidth - 40, x - ox));
+        st.y = Math.max(0, Math.min(window.innerHeight - 40, y - oy));
+        box.style.left = st.x + 'px'; box.style.top = st.y + 'px';
+      };
+      const up = () => { if (drag) { drag = false; box.style.cursor = 'grab'; window.savePS(); } };
+
+      box.addEventListener('mousedown', e => down(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+      window.addEventListener('mouseup', up);
+      box.addEventListener('touchstart', e => { const t = e.touches.item(0); if (t) down(t.clientX, t.clientY); });
+      window.addEventListener('touchmove', e => { const t = e.touches.item(0); if (t) move(t.clientX, t.clientY); });
+      window.addEventListener('touchend', up);
+
+      layer.appendChild(box);
+    });
+  };
+  window.drawStickers();
+})();
+</script>
+<!-- RESCUE 3/4: CUSTOMIZE & "★ MORE" DASHBOARD HTML -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="player-customize-page" style="display:none;min-height:100vh;background:#121715;padding:20px;">
+      <div style="max-width:920px;margin:0 auto;background:#1b221f;border:2px solid #7eef6d;border-radius:16px;padding:22px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 style="color:#7eef6d;">🎨 Shop Customization</h2>
+            <p style="font-size:12px;opacity:0.8;">Switch themes or click ★ More for shop stickers!</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="background:rgba(0,0,0,0.4);padding:7px 14px;border-radius:10px;font-weight:bold;">⭐ <span id="rescue-star-count">150</span></div>
+            <button id="rescue-more-btn" class="sell-btn" style="background:rgba(255,214,10,0.18);border:1px solid #ffd60a;color:#ffd60a;">★ More</button>
+            <button id="rescue-close-btn" class="sell-btn" style="background:#3a4440;">← Back to Shop</button>
+          </div>
+        </div>
+
+        <div id="rescue-themes-sec">
+          <h3 style="font-size:14px;margin-bottom:10px;color:#ffd60a;">Available Themes</h3>
+          <div id="rescue-themes-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:20px;"></div>
+
+          <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:16px;">
+            <h3 style="font-size:15px;color:#ffd60a;margin-bottom:6px;">✨ Upload Your Own Custom Theme (1,000⭐)</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+              <input id="rescue-cust-name" type="text" placeholder="Theme Name" style="padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+              <input id="rescue-cust-file" type="file" accept="image/*" style="padding:8px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+            </div>
+            <button id="rescue-buy-theme-btn" class="sell-btn" style="background:#7b2cbf;">Pay 1,000⭐ & Apply Theme</button>
+          </div>
+        </div>
+
+        <div id="rescue-stickers-sec" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <h3 style="color:#ffd60a;font-size:15px;">🎀 Shop Stickers & Decorations</h3>
+            <div style="display:flex;gap:8px;">
+              <button id="rescue-edit-stickers-btn" class="sell-btn" style="background:#2d6a4f;font-size:12px;">✏️ Arrange / Remove Stickers</button>
+              <button id="rescue-back-themes-btn" class="sell-btn" style="background:#3a4440;font-size:12px;">← Back to Themes</button>
+            </div>
+          </div>
+
+          <div id="rescue-stickers-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px;"></div>
+
+          <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:16px;">
+            <h3 style="font-size:14px;color:#ffd60a;margin-bottom:6px;">✨ Upload & Place Your Own Custom Sticker (500⭐)</h3>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <input id="rescue-stk-file" type="file" accept="image/*" style="flex:1;padding:8px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+              <button id="rescue-buy-stk-btn" class="sell-btn" style="background:#7b2cbf;">Pay 500⭐ & Place</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `);
+})();
+</script>
+<!-- RESCUE 4/4: WIRE UP ALL CUSTOMIZE, THEME & STICKER BUTTONS -->
+<script>
+(function() {
+  const page = document.getElementById('player-customize-page');
+  const header = document.querySelector('header');
+  const main = document.querySelector('.main');
+  const custBtn = document.getElementById('player-customize-btn');
+  const layer = document.getElementById('shop-sticker-layer');
+
+  function renderThemes() {
+    document.getElementById('rescue-star-count').textContent = stars.toLocaleString();
+    const grid = document.getElementById('rescue-themes-grid');
+    grid.innerHTML = '';
+    window.getAdminThemes().forEach(t => {
+      const owned = t.price === 0 || window.pThemes.owned.includes(t.id);
+      const eq = window.pThemes.activeId === t.id;
+      const label = eq ? '✓ Equipped' : owned ? 'Equip' : 'Buy (' + t.price + '⭐)';
+      const card = document.createElement('div');
+      card.style.cssText = `background:rgba(0,0,0,0.45);border:2px solid ${eq ? '#ffd60a' : 'rgba(255,255,255,0.2)'};border-radius:12px;overflow:hidden;`;
+      card.innerHTML = `<div style="height:80px;background-color:#1c8c52;background-size:cover;background-position:center;${t.bg ? `background-image:url('${t.bg}')` : ''}"></div><div style="padding:10px;text-align:center;"><div style="font-weight:bold;font-size:14px;margin-bottom:6px;">${t.name}</div><button class="sell-btn" style="width:100%;padding:6px;font-size:12px;${eq ? 'background:#2d6a4f;' : ''}" ${!owned && stars < t.price ? 'disabled' : ''}>${label}</button></div>`;
+      card.querySelector('button').onclick = () => {
+        if (!owned) { if (stars < t.price) return; stars -= t.price; window.pThemes.owned.push(t.id); renderCustomers(); }
+        window.pThemes.activeId = t.id; window.savePT(); window.applyThemeNow(); renderThemes();
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function renderStickers() {
+    document.getElementById('rescue-star-count').textContent = stars.toLocaleString();
+    const grid = document.getElementById('rescue-stickers-grid');
+    grid.innerHTML = '';
+    const list = window.getAdminStickers();
+    if (!list.length) {
+      grid.innerHTML = '<p style="opacity:0.65;font-size:13px;grid-column:1/-1;">No shop stickers added yet—upload your own below!</p>';
+      return;
+    }
+    list.forEach(st => {
+      const owned = st.price === 0 || window.pStickers.owned.includes(st.id);
+      const label = owned ? '+ Place on Shop' : 'Buy (' + st.price + '⭐)';
+      const card = document.createElement('div');
+      card.style.cssText = 'background:rgba(0,0,0,0.45);border:2px solid rgba(255,255,255,0.2);border-radius:12px;padding:10px;text-align:center;';
+      card.innerHTML = `<img src="${st.img}" style="width:60px;height:60px;object-fit:contain;margin-bottom:6px;" /><div style="font-weight:bold;font-size:13px;margin-bottom:6px;">${st.name}</div><button class="sell-btn" style="width:100%;padding:6px;font-size:12px;${owned ? 'background:#2d6a4f;' : ''}" ${!owned && stars < st.price ? 'disabled' : ''}>${label}</button>`;
+      card.querySelector('button').onclick = () => {
+        if (!owned) { if (stars < st.price) return; stars -= st.price; window.pStickers.owned.push(st.id); renderCustomers(); }
+        window.pStickers.placed.push({ uid: 'p_' + Date.now(), name: st.name, img: st.img, x: 140, y: 140, size: 74 });
+        window.savePS(); renderStickers(); alert(`"${st.name}" placed! Go back to your shop and drag it anywhere.`);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  let upBg = '', upStk = '';
+  document.getElementById('rescue-cust-file').addEventListener('change', e => {
+    const f = e.target.files.item(0); if (!f) return;
+    const r = new FileReader(); r.onload = ev => { upBg = ev.target.result; }; r.readAsDataURL(f);
+  });
+  document.getElementById('rescue-stk-file').addEventListener('change', e => {
+    const f = e.target.files.item(0); if (!f) return;
+    const r = new FileReader(); r.onload = ev => { upStk = ev.target.result; }; r.readAsDataURL(f);
+  });
+
+  document.getElementById('rescue-buy-theme-btn').onclick = () => {
+    if (stars < 1000) { alert('Need 1,000 Stars!'); return; }
+    const name = document.getElementById('rescue-cust-name').value.trim() || 'My Custom Shop';
+    stars -= 1000; window.pThemes.custom = { name, bg: upBg }; window.pThemes.activeId = 'custom';
+    window.savePT(); window.applyThemeNow(); renderCustomers(); renderThemes(); alert('Custom theme applied!');
+  };
+
+  document.getElementById('rescue-buy-stk-btn').onclick = () => {
+    if (stars < 500) { alert('Need 500 Stars!'); return; }
+    if (!upStk) { alert('Pick an image first!'); return; }
+    stars -= 500;
+    window.pStickers.placed.push({ uid: 'c_' + Date.now(), name: 'Custom', img: upStk, x: 150, y: 150, size: 78 });
+    upStk = ''; document.getElementById('rescue-stk-file').value = '';
+    window.savePS(); renderCustomers(); renderStickers(); alert('Sticker placed! Go back to your shop and drag it anywhere.');
+  };
+
+  if (custBtn) {
+    custBtn.onclick = () => {
+      if (header) header.style.display = 'none';
+      if (main) main.style.display = 'none';
+      if (layer) layer.style.display = 'none';
+      page.style.display = 'block';
+      document.getElementById('rescue-themes-sec').style.display = 'block';
+      document.getElementById('rescue-stickers-sec').style.display = 'none';
+      renderThemes();
+    };
+  }
+
+  document.getElementById('rescue-more-btn').onclick = () => {
+    document.getElementById('rescue-themes-sec').style.display = 'none';
+    document.getElementById('rescue-stickers-sec').style.display = 'block';
+    renderStickers();
+  };
+
+  document.getElementById('rescue-back-themes-btn').onclick = () => {
+    document.getElementById('rescue-stickers-sec').style.display = 'none';
+    document.getElementById('rescue-themes-sec').style.display = 'block';
+  };
+
+  document.getElementById('rescue-edit-stickers-btn').onclick = () => {
+    window.editStickers = !window.editStickers;
+    page.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+    window.drawStickers();
+    if (window.editStickers) alert('Edit Mode ON: Drag stickers anywhere or click ✕ to delete them.');
+  };
+
+  document.getElementById('rescue-close-btn').onclick = () => {
+    page.style.display = 'none';
+    if (header) header.style.display = 'flex';
+    if (main) main.style.display = 'grid';
+    window.drawStickers();
+  };
+})();
+</script>
+
