@@ -3273,5 +3273,365 @@
   }
 })();
 </script>
+<!-- CHUNK 15: PLAYER LEADERBOARDS (MOST STARS & MOST FOLLOWERS) -->
+<script>
+(function() {
+  // 1. Add "🏆 Ranks" button to the top-left header
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('top-ranks-btn')) {
+    const rankBtn = document.createElement('button');
+    rankBtn.id = 'top-ranks-btn';
+    rankBtn.className = 'sell-btn';
+    rankBtn.style.cssText = 'background:rgba(255,214,10,0.18);border:1px solid #ffd60a;color:#ffd60a;padding:5px 11px;font-size:12px;';
+    rankBtn.textContent = '🏆 Ranks';
+    leftHead.appendChild(rankBtn);
+  }
+
+  // 2. Build Leaderboards Modal
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="leaderboard-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:98;align-items:center;justify-content:center;">
+      <div style="background:#181f1c;border:2px solid #ffd60a;border-radius:18px;padding:22px;width:min(420px,92vw);max-height:84vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;margin-bottom:14px;">
+          <h3 style="color:#ffd60a;">🏆 Merchant Leaderboards</h3>
+          <button id="close-ranks-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button id="rank-tab-stars" class="sell-btn" style="flex:1;padding:7px;font-size:12px;background:#b58300;">⭐ Most Stars</button>
+          <button id="rank-tab-followers" class="sell-btn" style="flex:1;padding:7px;font-size:12px;background:#3a4440;">👥 Most Followed</button>
+        </div>
+
+        <div id="leaderboard-rows" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  `);
+
+  const modal = document.getElementById('leaderboard-modal');
+  const rowsBox = document.getElementById('leaderboard-rows');
+  const tabStars = document.getElementById('rank-tab-stars');
+  const tabFollowers = document.getElementById('rank-tab-followers');
+  let activeRankTab = 'stars';
+
+  function renderLeaderboard() {
+    if (window.forceSaveAccountNow) window.forceSaveAccountNow();
+    tabStars.style.background = activeRankTab === 'stars' ? '#b58300' : '#3a4440';
+    tabFollowers.style.background = activeRankTab === 'followers' ? '#b58300' : '#3a4440';
+
+    let accs = {};
+    try { accs = JSON.parse(localStorage.getItem('florr_merchant_accounts_v1')) || {}; } catch (e) {}
+    const profiles = window.getAllProfiles ? window.getAllProfiles() : {};
+    const me = window.getActiveUsername ? window.getActiveUsername() : '';
+
+    const userSet = new Set(Object.keys(accs).concat(Object.keys(profiles)));
+    const entries = Array.from(userSet)
+      .filter(u => u && !u.startsWith('Guest_'))
+      .map(u => {
+        const uStars = (accs[u] && accs[u].data && typeof accs[u].data.stars === 'number') ? accs[u].data.stars : 0;
+        const uFollowers = (profiles[u] && Array.isArray(profiles[u].followers)) ? profiles[u].followers.length : 0;
+        return { username: u, stars: uStars, followers: uFollowers };
+      });
+
+    if (activeRankTab === 'stars') {
+      entries.sort((a, b) => b.stars - a.stars);
+    } else {
+      entries.sort((a, b) => b.followers - a.followers);
+    }
+
+    rowsBox.innerHTML = '';
+    if (!entries.length) {
+      rowsBox.innerHTML = '<p style="opacity:0.65;font-size:13px;text-align:center;">No registered accounts ranked yet!</p>';
+      return;
+    }
+
+    entries.slice(0, 15).forEach((item, idx) => {
+      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+      const isMe = item.username === me;
+      const statLabel = activeRankTab === 'stars'
+        ? `${item.stars.toLocaleString()}⭐`
+        : `${item.followers.toLocaleString()} followers`;
+
+      const row = document.createElement('div');
+      row.style.cssText = `display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:${isMe ? 'rgba(126,239,109,0.14)' : 'rgba(0,0,0,0.4)'};border:1px solid ${isMe ? '#7eef6d' : 'rgba(255,255,255,0.15)'};cursor:pointer;`;
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-weight:bold;min-width:26px;">${medal}</span>
+          <span style="font-weight:bold;color:${isMe ? '#7eef6d' : '#fff'};">👤 ${item.username} ${isMe ? '(You)' : ''}</span>
+        </div>
+        <b style="color:#ffd60a;font-size:13px;">${statLabel}</b>
+      `;
+      row.onclick = () => {
+        if (window.openPublicProfile) window.openPublicProfile(item.username);
+      };
+      rowsBox.appendChild(row);
+    });
+  }
+
+  tabStars.onclick = () => { activeRankTab = 'stars'; renderLeaderboard(); };
+  tabFollowers.onclick = () => { activeRankTab = 'followers'; renderLeaderboard(); };
+
+  const rankBtn = document.getElementById('top-ranks-btn');
+  if (rankBtn) {
+    rankBtn.onclick = () => {
+      renderLeaderboard();
+      modal.style.display = 'flex';
+    };
+  }
+  document.getElementById('close-ranks-btn').onclick = () => { modal.style.display = 'none'; };
+})();
+</script>
+<!-- CHUNK 15 (UPGRADED): 5 PLAYER LEADERBOARDS -->
+<script>
+(function() {
+  const oldModal = document.getElementById('leaderboard-modal');
+  if (oldModal) oldModal.remove();
+
+  // 1. Add "🏆 Ranks" button to top-left header
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('top-ranks-btn')) {
+    const rankBtn = document.createElement('button');
+    rankBtn.id = 'top-ranks-btn';
+    rankBtn.className = 'sell-btn';
+    rankBtn.style.cssText = 'background:rgba(255,214,10,0.18);border:1px solid #ffd60a;color:#ffd60a;padding:5px 11px;font-size:12px;';
+    rankBtn.textContent = '🏆 Ranks';
+    leftHead.appendChild(rankBtn);
+  }
+
+  // 2. Build 5-Tab Leaderboards Modal
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="leaderboard-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:98;align-items:center;justify-content:center;">
+      <div style="background:#181f1c;border:2px solid #ffd60a;border-radius:18px;padding:22px;width:min(480px,94vw);max-height:86vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;margin-bottom:12px;">
+          <h3 style="color:#ffd60a;">🏆 Merchant Leaderboards</h3>
+          <button id="close-ranks-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+
+        <div id="rank-tabs-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
+        <div id="leaderboard-rows" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  `);
+
+  const TABS = new Array(
+    { id: 'stars',     label: '⭐ Most Stars' },
+    { id: 'followers', label: '👥 Most Followed' },
+    { id: 'highest',   label: '👑 Highest Rarity' },
+    { id: 'total',     label: '🎒 Total Petals' },
+    { id: 'mythics',   label: '🔮 Mythics+' }
+  );
+
+  let activeTab = 'stars';
+  const modal = document.getElementById('leaderboard-modal');
+  const tabsBar = document.getElementById('rank-tabs-bar');
+  const rowsBox = document.getElementById('leaderboard-rows');
+
+  function getUserStats(username, accs, profiles) {
+    const uData = (accs[username] && accs[username].data) ? accs[username].data : {};
+    const inv = uData.inventory || {};
+    const uStars = typeof uData.stars === 'number' ? uData.stars : 0;
+    const uFollowers = (profiles[username] && Array.isArray(profiles[username].followers)) ? profiles[username].followers.length : 0;
+
+    let totalPetals = 0;
+    let highestRar = -1;
+    let mythicsPlus = 0;
+
+    Object.entries(inv).forEach(([key, count]) => {
+      const cnt = Number(count) || 0;
+      if (cnt <= 0) return;
+      totalPetals += cnt;
+      const rIdx = Number(key.split(':').at(1));
+      if (!isNaN(rIdx)) {
+        if (rIdx > highestRar) highestRar = rIdx;
+        if (rIdx >= 5) mythicsPlus += cnt; // Mythic (5), Ultra (6), Super (7), Eternal (8)
+      }
+    });
+
+    return { username, stars: uStars, followers: uFollowers, highestRar, totalPetals, mythicsPlus };
+  }
+
+  function renderTabs() {
+    tabsBar.innerHTML = '';
+    TABS.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'sell-btn';
+      btn.textContent = t.label;
+      btn.style.cssText = `padding:6px 10px;font-size:11px;background:${activeTab === t.id ? '#b58300' : '#3a4440'};border:1px solid ${activeTab === t.id ? '#ffd60a' : 'transparent'};`;
+      btn.onclick = () => { activeTab = t.id; renderLeaderboard(); };
+      tabsBar.appendChild(btn);
+    });
+  }
+
+  function renderLeaderboard() {
+    if (window.forceSaveAccountNow) window.forceSaveAccountNow();
+    renderTabs();
+
+    let accs = {};
+    try { accs = JSON.parse(localStorage.getItem('florr_merchant_accounts_v1')) || {}; } catch (e) {}
+    const profiles = window.getAllProfiles ? window.getAllProfiles() : {};
+    const me = window.getActiveUsername ? window.getActiveUsername() : '';
+
+    const userSet = new Set(Object.keys(accs).concat(Object.keys(profiles)));
+    const list = Array.from(userSet)
+      .filter(u => u && !u.startsWith('Guest_'))
+      .map(u => getUserStats(u, accs, profiles));
+
+    if (activeTab === 'stars') list.sort((a, b) => b.stars - a.stars);
+    else if (activeTab === 'followers') list.sort((a, b) => b.followers - a.followers);
+    else if (activeTab === 'highest') list.sort((a, b) => b.highestRar - a.highestRar || b.mythicsPlus - a.mythicsPlus);
+    else if (activeTab === 'total') list.sort((a, b) => b.totalPetals - a.totalPetals);
+    else if (activeTab === 'mythics') list.sort((a, b) => b.mythicsPlus - a.mythicsPlus || b.highestRar - a.highestRar);
+
+    rowsBox.innerHTML = '';
+    if (!list.length) {
+      rowsBox.innerHTML = '<p style="opacity:0.65;font-size:13px;text-align:center;">No registered accounts ranked yet!</p>';
+      return;
+    }
+
+    list.slice(0, 15).forEach((item, idx) => {
+      const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+      const isMe = item.username === me;
+
+      let statText = '';
+      let statColor = '#ffd60a';
+      if (activeTab === 'stars') statText = `${item.stars.toLocaleString()}⭐`;
+      else if (activeTab === 'followers') statText = `${item.followers.toLocaleString()} followers`;
+      else if (activeTab === 'highest') {
+        if (item.highestRar >= 0 && RARITIES.at(item.highestRar)) {
+          statText = RARITIES.at(item.highestRar).name;
+          statColor = RARITIES.at(item.highestRar).color;
+        } else {
+          statText = 'None';
+        }
+      } else if (activeTab === 'total') statText = `${item.totalPetals.toLocaleString()} petals`;
+      else if (activeTab === 'mythics') statText = `${item.mythicsPlus.toLocaleString()} Mythic+`;
+
+      const row = document.createElement('div');
+      row.style.cssText = `display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:${isMe ? 'rgba(126,239,109,0.14)' : 'rgba(0,0,0,0.4)'};border:1px solid ${isMe ? '#7eef6d' : 'rgba(255,255,255,0.15)'};cursor:pointer;`;
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-weight:bold;min-width:26px;">${medal}</span>
+          <span style="font-weight:bold;color:${isMe ? '#7eef6d' : '#fff'};">👤 ${item.username} ${isMe ? '(You)' : ''}</span>
+        </div>
+        <b style="color:${statColor};font-size:13px;">${statText}</b>
+      `;
+      row.onclick = () => {
+        if (window.openPublicProfile) window.openPublicProfile(item.username);
+      };
+      rowsBox.appendChild(row);
+    });
+  }
+
+  const rankBtn = document.getElementById('top-ranks-btn');
+  if (rankBtn) {
+    rankBtn.onclick = () => {
+      renderLeaderboard();
+      modal.style.display = 'flex';
+    };
+  }
+  document.getElementById('close-ranks-btn').onclick = () => { modal.style.display = 'none'; };
+})();
+</script>
+<!-- CHUNK 16: LIVE HOLIDAY WEATHER EFFECTS IN ADMIN THEME CREATOR -->
+<script>
+(function() {
+  const WEATHER_OPTIONS = new Array(
+    { id: 'none',     label: 'No Weather Effect', chars: new Array() },
+    { id: 'snow',     label: '❄️ Snowflakes',      chars: new Array('❄️', '❅', '❆') },
+    { id: 'confetti', label: '🎊 Party Confetti',  chars: new Array('🎊', '🎉', '✨', '⭐') },
+    { id: 'hearts',   label: '💖 Floating Hearts', chars: new Array('💖', '💕', '❤️') },
+    { id: 'bats',     label: '🦇 Spooky Bats',     chars: new Array('🦇', '🎃', '👻') },
+    { id: 'petals',   label: '🌸 Cherry Blossoms', chars: new Array('🌸', '🌼', '🌺') }
+  );
+
+  // 1. Add Weather Dropdown to Admin Theme Creator
+  const priceInput = document.getElementById('adm-theme-price');
+  const addThemeBtn = document.getElementById('adm-add-theme-btn');
+  if (priceInput && addThemeBtn && !document.getElementById('adm-theme-weather')) {
+    const sel = document.createElement('select');
+    sel.id = 'adm-theme-weather';
+    sel.style.cssText = 'width:100%;padding:10px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;';
+    WEATHER_OPTIONS.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w.id;
+      opt.textContent = `Weather Effect: ${w.label}`;
+      sel.appendChild(opt);
+    });
+    addThemeBtn.insertAdjacentElement('beforebegin', sel);
+
+    // Attach selected weather to newly created admin themes
+    const origAddClick = addThemeBtn.onclick;
+    addThemeBtn.onclick = function() {
+      const chosenW = sel.value || 'none';
+      const beforeLen = window.adminData && window.adminData.themes ? window.adminData.themes.length : 0;
+      if (origAddClick) origAddClick();
+      if (window.adminData && window.adminData.themes && window.adminData.themes.length > beforeLen) {
+        const newest = window.adminData.themes.at(window.adminData.themes.length - 1);
+        newest.weather = chosenW;
+        if (window.saveAdminData) window.saveAdminData();
+      }
+      sel.value = 'none';
+    };
+  }
+
+  // 2. Weather Particle Overlay Engine
+  const weatherLayer = document.createElement('div');
+  weatherLayer.id = 'holiday-weather-layer';
+  weatherLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden;';
+  document.body.appendChild(weatherLayer);
+
+  const wStyle = document.createElement('style');
+  wStyle.textContent = `
+    @keyframes florrWeatherFall {
+      0%   { transform: translateY(-40px) rotate(0deg); opacity: 0.95; }
+      100% { transform: translateY(105vh) rotate(360deg); opacity: 0.35; }
+    }
+    .weather-flake {
+      position: absolute;
+      top: -40px;
+      user-select: none;
+      animation-name: florrWeatherFall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+  `;
+  document.head.appendChild(wStyle);
+
+  let currentWeatherId = 'none';
+
+  window.renderWeatherEffect = function(weatherId) {
+    const id = weatherId || 'none';
+    if (id === currentWeatherId && weatherLayer.children.length > 0) return;
+    currentWeatherId = id;
+    weatherLayer.innerHTML = '';
+
+    const opt = WEATHER_OPTIONS.find(w => w.id === id);
+    if (!opt || !opt.chars.length) return;
+
+    for (let i = 0; i < 24; i++) {
+      const span = document.createElement('span');
+      span.className = 'weather-flake';
+      span.textContent = opt.chars.at(i % opt.chars.length);
+      const leftPct = Math.floor(Math.random() * 98);
+      const durSec = 5 + Math.random() * 6;
+      const delaySec = -(Math.random() * 8);
+      const sizePx = 14 + Math.floor(Math.random() * 12);
+      span.style.cssText = `left:${leftPct}%;font-size:${sizePx}px;animation-duration:${durSec.toFixed(1)}s;animation-delay:${delaySec.toFixed(1)}s;`;
+      weatherLayer.appendChild(span);
+    }
+  };
+
+  // 3. Hook into applyThemeNow so equipping any theme triggers its weather
+  if (typeof window.applyThemeNow === 'function') {
+    const origApply = window.applyThemeNow;
+    window.applyThemeNow = function() {
+      origApply();
+      const list = window.getAdminThemes ? window.getAdminThemes() : new Array();
+      const activeId = window.pThemes ? window.pThemes.activeId : 'default';
+      const found = list.find(t => t.id === activeId);
+      window.renderWeatherEffect(found && found.weather ? found.weather : 'none');
+    };
+    window.applyThemeNow();
+  }
+})();
+</script>
 
 
