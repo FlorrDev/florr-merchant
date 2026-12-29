@@ -3941,5 +3941,82 @@
   };
 })();
 </script>
+<!-- CHUNK 18: DIRECT "APPLY" BUTTONS IN 7744 ADMIN -->
+<script>
+(function() {
+  let admPrivThemeBg = '';
+  let admPrivStickerImg = '';
+
+  const thFile = document.getElementById('adm-th-file');
+  const thAddBtn = document.getElementById('adm-th-add');
+  if (thFile && thAddBtn && !document.getElementById('adm-th-apply-only')) {
+    thFile.addEventListener('change', e => {
+      const f = e.target.files.item(0);
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { admPrivThemeBg = ev.target.result; };
+      r.readAsDataURL(f);
+    });
+
+    const applyThBtn = document.createElement('button');
+    applyThBtn.id = 'adm-th-apply-only';
+    applyThBtn.className = 'sell-btn';
+    applyThBtn.style.cssText = 'background:#2d6a4f;margin-left:8px;margin-bottom:16px;';
+    applyThBtn.textContent = 'Apply';
+    thAddBtn.insertAdjacentElement('afterend', applyThBtn);
+
+    applyThBtn.onclick = () => {
+      const name = (document.getElementById('adm-th-name').value || '').trim() || 'Admin Theme';
+      const weatherEl = document.getElementById('adm-th-weather');
+      const weather = weatherEl ? weatherEl.value : 'none';
+      if (!window.pThemes) window.pThemes = { owned: new Array('default'), activeId: 'default', custom: null };
+      window.pThemes.custom = { name, bg: admPrivThemeBg, weather };
+      window.pThemes.activeId = 'custom';
+      if (window.savePT) window.savePT();
+      if (window.applyThemeNow) window.applyThemeNow();
+      if (window.renderWeatherEffect) window.renderWeatherEffect(weather);
+      if (window.forceSaveAccountNow) window.forceSaveAccountNow();
+      alert(`Applied "${name}"!`);
+    };
+  }
+
+  const stkFile = document.getElementById('adm-stk-file');
+  const stkAddBtn = document.getElementById('adm-stk-add');
+  if (stkFile && stkAddBtn && !document.getElementById('adm-stk-apply-only')) {
+    stkFile.addEventListener('change', e => {
+      const f = e.target.files.item(0);
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { admPrivStickerImg = ev.target.result; };
+      r.readAsDataURL(f);
+    });
+
+    const applyStkBtn = document.createElement('button');
+    applyStkBtn.id = 'adm-stk-apply-only';
+    applyStkBtn.className = 'sell-btn';
+    applyStkBtn.style.cssText = 'background:#2d6a4f;margin-left:8px;margin-bottom:16px;';
+    applyStkBtn.textContent = 'Apply';
+    stkAddBtn.insertAdjacentElement('afterend', applyStkBtn);
+
+    applyStkBtn.onclick = () => {
+      if (!admPrivStickerImg) { alert('Upload an image first!'); return; }
+      const name = (document.getElementById('adm-stk-name').value || '').trim() || 'Admin Sticker';
+      if (!window.pStickers) window.pStickers = { owned: new Array(), placed: new Array() };
+      window.pStickers.placed.push({
+        uid: 'adm_' + Date.now(),
+        name,
+        img: admPrivStickerImg,
+        x: 150,
+        y: 150,
+        size: 78
+      });
+      if (window.savePS) window.savePS();
+      if (window.drawStickers) window.drawStickers();
+      if (window.forceSaveAccountNow) window.forceSaveAccountNow();
+      alert(`Applied "${name}"! Exit Admin to drag it anywhere.`);
+    };
+  }
+})();
+</script>
 
 
