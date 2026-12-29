@@ -4231,5 +4231,151 @@
   }
 })();
 </script>
+<!-- CHUNK 22: "🎁 GRANT" TAB IN 7744 ADMIN (GRANT STARS & PETALS BY USERNAME) -->
+<script>
+(function() {
+  const accNavBtn = document.getElementById('adm-nav-acc');
+  const accPanel = document.getElementById('adm-panel-acc');
+  if (!accNavBtn || !accPanel || document.getElementById('adm-nav-grant')) return;
+
+  // 1. Add "🎁 Grant" button right next to "🎀 Accessories"
+  const grantNavBtn = document.createElement('button');
+  grantNavBtn.id = 'adm-nav-grant';
+  grantNavBtn.className = 'sell-btn';
+  grantNavBtn.style.cssText = 'background:#2b332f;border:1px solid #e0aaff;color:#e0aaff;';
+  grantNavBtn.textContent = '🎁 Grant';
+  accNavBtn.insertAdjacentElement('afterend', grantNavBtn);
+
+  // 2. Create the Grant Panel
+  const grantPanel = document.createElement('div');
+  grantPanel.id = 'adm-panel-grant';
+  grantPanel.style.display = 'none';
+  grantPanel.innerHTML = `
+    <p style="font-size:13px;opacity:0.85;margin-bottom:12px;">Type an <b>exact registered username</b> to send Stars or Petals directly to their account:</p>
+
+    <input id="grant-username-inp" type="text" placeholder="Exact Player Username..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #e0aaff;background:#101412;color:#fff;margin-bottom:14px;" />
+
+    <!-- Grant Stars Box -->
+    <div style="background:rgba(255,214,10,0.08);border:1px solid rgba(255,214,10,0.35);border-radius:12px;padding:12px;margin-bottom:14px;">
+      <div style="font-size:13px;font-weight:bold;color:#ffd60a;margin-bottom:8px;">⭐ Grant Stars</div>
+      <div style="display:flex;gap:8px;">
+        <input id="grant-stars-inp" type="number" min="1" value="250" style="flex:1;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+        <button id="do-grant-stars-btn" class="sell-btn" style="background:#b58300;">Grant Stars</button>
+      </div>
+    </div>
+
+    <!-- Grant Petals Box -->
+    <div style="background:rgba(126,239,109,0.08);border:1px solid rgba(126,239,109,0.35);border-radius:12px;padding:12px;margin-bottom:18px;">
+      <div style="font-size:13px;font-weight:bold;color:#7eef6d;margin-bottom:8px;">🌸 Grant Petals</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 85px;gap:8px;margin-bottom:10px;">
+        <select id="grant-petal-sel" style="padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;"></select>
+        <select id="grant-rarity-sel" style="padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;"></select>
+        <input id="grant-qty-inp" type="number" min="1" value="1" style="padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+      </div>
+      <button id="do-grant-petal-btn" class="sell-btn" style="width:100%;">Grant Petals</button>
+    </div>
+  `;
+  accPanel.insertAdjacentElement('afterend', grantPanel);
+
+  function populateGrantDropdowns() {
+    const pSel = document.getElementById('grant-petal-sel');
+    const rSel = document.getElementById('grant-rarity-sel');
+    pSel.innerHTML = '';
+    rSel.innerHTML = '';
+
+    const allPetals = Array.from(new Set([
+      ...(typeof PETAL_NAMES !== 'undefined' ? PETAL_NAMES : new Array()),
+      ...(window.adminData && Array.isArray(window.adminData.petals) ? window.adminData.petals : new Array())
+    ])).sort();
+
+    allPetals.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p;
+      pSel.appendChild(opt);
+    });
+
+    if (typeof RARITIES !== 'undefined') {
+      RARITIES.forEach((r, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = r.name;
+        rSel.appendChild(opt);
+      });
+    }
+  }
+
+  // Hook tab switching so Grant tab hides the other panels cleanly
+  if (typeof window.switchAdminTab === 'function') {
+    const origSwitch = window.switchAdminTab;
+    window.switchAdminTab = function(tabName) {
+      origSwitch(tabName);
+      grantPanel.style.display = tabName === 'grant' ? 'block' : 'none';
+      grantNavBtn.style.background = tabName === 'grant' ? '#7b2cbf' : '#2b332f';
+      if (tabName === 'grant') populateGrantDropdowns();
+    };
+  }
+
+  grantNavBtn.onclick = () => {
+    if (window.switchAdminTab) window.switchAdminTab('grant');
+  };
+
+  function applyGrantToAccount(targetUser, mutatorFn, successMsg) {
+    if (!targetUser) { alert('Enter an exact username first!'); return; }
+    const ACC_KEY = 'florr_merchant_accounts_v1';
+    const CUR_KEY = 'florr_merchant_active_user_v1';
+    let accs = {};
+    try { accs = JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) {}
+
+    if (!accs[targetUser]) {
+      alert(`Account "${targetUser}" not found! Check exact spelling and capitalization.`);
+      return;
+    }
+    if (!accs[targetUser].data) {
+      accs[targetUser].data = { stars: 150, inventory: {}, orders: new Array() };
+    }
+
+    mutatorFn(accs[targetUser].data);
+    localStorage.setItem(ACC_KEY, JSON.stringify(accs));
+
+    // If granting to the currently signed-in user, update live screen immediately
+    if (localStorage.getItem(CUR_KEY) === targetUser) {
+      stars = accs[targetUser].data.stars;
+      inventory = { ...accs[targetUser].data.inventory };
+      renderCustomers();
+      if (typeof renderVault === 'function') renderVault();
+    }
+    alert(successMsg);
+  }
+
+  document.getElementById('do-grant-stars-btn').onclick = () => {
+    const user = (document.getElementById('grant-username-inp').value || '').trim();
+    const amt = Math.max(1, Math.floor(Number(document.getElementById('grant-stars-inp').value) || 250));
+    applyGrantToAccount(
+      user,
+      data => { data.stars = (Number(data.stars) || 0) + amt; },
+      `Granted +${amt.toLocaleString()}⭐ to ${user}!`
+    );
+  };
+
+  document.getElementById('do-grant-petal-btn').onclick = () => {
+    const user = (document.getElementById('grant-username-inp').value || '').trim();
+    const petal = document.getElementById('grant-petal-sel').value;
+    const rIdx = Number(document.getElementById('grant-rarity-sel').value) || 0;
+    const qty = Math.max(1, Math.floor(Number(document.getElementById('grant-qty-inp').value) || 1));
+    if (!petal) return;
+    const rName = (typeof RARITIES !== 'undefined' && RARITIES.at(rIdx)) ? RARITIES.at(rIdx).name : '';
+    applyGrantToAccount(
+      user,
+      data => {
+        if (!data.inventory) data.inventory = {};
+        const key = `${petal}:${rIdx}`;
+        data.inventory[key] = (Number(data.inventory[key]) || 0) + qty;
+      },
+      `Granted ${qty}x ${rName} ${petal} to ${user}!`
+    );
+  };
+})();
+</script>
 
 
