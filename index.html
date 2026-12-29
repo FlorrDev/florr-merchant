@@ -2682,4 +2682,379 @@
   }
 })();
 </script>
+<!-- CHUNK 11A: TOP-LEFT "👤 PROFILE" & "🔔 NOTIFICATIONS" BUTTONS + SOCIAL ENGINE -->
+<script>
+(function() {
+  const PROFILES_KEY = 'florr_merchant_social_profiles_v1';
+
+  window.getAllProfiles = function() {
+    try { return JSON.parse(localStorage.getItem(PROFILES_KEY)) || {}; }
+    catch (e) { return {}; }
+  };
+
+  window.saveAllProfiles = function(map) {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(map));
+  };
+
+  window.ensureProfile = function(username) {
+    const map = window.getAllProfiles();
+    if (!map[username]) {
+      map[username] = {
+        status: '🟢 Online & Trading',
+        about: 'Just a flower running a petal shop!',
+        followers: new Array(),
+        following: new Array(),
+        notifs: new Array()
+      };
+      window.saveAllProfiles(map);
+    }
+    if (!Array.isArray(map[username].followers)) map[username].followers = new Array();
+    if (!Array.isArray(map[username].following)) map[username].following = new Array();
+    if (!Array.isArray(map[username].notifs)) map[username].notifs = new Array();
+    return map[username];
+  };
+
+  window.toggleFollowUser = function(targetUser) {
+    if (!window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) {
+      alert('Log in or create an account to follow other players!');
+      return false;
+    }
+    const me = window.getActiveUsername();
+    if (!targetUser || targetUser === me) return false;
+
+    window.ensureProfile(me);
+    window.ensureProfile(targetUser);
+    const map = window.getAllProfiles();
+    const myProf = map[me];
+    const targetProf = map[targetUser];
+
+    const alreadyFollowing = myProf.following.includes(targetUser);
+    if (alreadyFollowing) {
+      myProf.following = myProf.following.filter(u => u !== targetUser);
+      targetProf.followers = targetProf.followers.filter(u => u !== me);
+    } else {
+      myProf.following.push(targetUser);
+      if (!targetProf.followers.includes(me)) targetProf.followers.push(me);
+      targetProf.notifs.unshift({
+        id: 'n_' + Date.now() + Math.random(),
+        from: me,
+        text: `${me} started following you!`,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        unread: true
+      });
+    }
+    window.saveAllProfiles(map);
+    window.updateNotifBadge();
+    return true;
+  };
+
+  // 1. Add "👤 Profile" and "🔔 Notifications" next to "⚙️ Settings"
+  const leftHead = document.querySelector('.left-head');
+  if (leftHead && !document.getElementById('top-profile-btn')) {
+    const profBtn = document.createElement('button');
+    profBtn.id = 'top-profile-btn';
+    profBtn.className = 'sell-btn';
+    profBtn.style.cssText = 'background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 11px;font-size:12px;';
+    profBtn.textContent = '👤 Profile';
+    leftHead.appendChild(profBtn);
+
+    const notifBtn = document.createElement('button');
+    notifBtn.id = 'top-notif-btn';
+    notifBtn.className = 'sell-btn';
+    notifBtn.style.cssText = 'background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);padding:5px 11px;font-size:12px;';
+    notifBtn.innerHTML = '🔔 <span id="notif-badge" style="background:#e63946;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;display:none;">0</span>';
+    leftHead.appendChild(notifBtn);
+  }
+
+  window.updateNotifBadge = function() {
+    const badge = document.getElementById('notif-badge');
+    if (!badge) return;
+    if (!window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) {
+      badge.style.display = 'none';
+      return;
+    }
+    const prof = window.ensureProfile(window.getActiveUsername());
+    const unreadCount = prof.notifs.filter(n => n.unread).length;
+    if (unreadCount > 0) {
+      badge.textContent = unreadCount;
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
+    }
+  };
+  setTimeout(window.updateNotifBadge, 500);
+})();
+</script>
+<!-- CHUNK 11B: MY PROFILE EDITOR (STATUS, ABOUT ME, PRIVATE FOLLOWERS/FOLLOWING) & NOTIFICATIONS -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <!-- My Profile Modal -->
+    <div id="my-profile-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:98;align-items:center;justify-content:center;">
+      <div style="background:#181f1c;border:2px solid #7eef6d;border-radius:18px;padding:22px;width:min(440px,92vw);max-height:86vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;margin-bottom:14px;">
+          <h3 style="color:#7eef6d;" id="my-prof-header">👤 My Profile</h3>
+          <button id="close-my-prof-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+
+        <label style="display:block;font-size:12px;font-weight:bold;color:#ffd60a;margin-bottom:5px;">Status (Discord-style)</label>
+        <input id="my-prof-status" type="text" maxlength="45" placeholder="e.g. 🟢 Hunting Eternal Stingers..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:12px;" />
+
+        <label style="display:block;font-size:12px;font-weight:bold;color:#ffd60a;margin-bottom:5px;">About Me</label>
+        <textarea id="my-prof-about" rows="3" maxlength="180" placeholder="Tell other players about your shop or favorite petals..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;margin-bottom:10px;resize:none;"></textarea>
+
+        <button id="save-my-prof-btn" class="sell-btn" style="width:100%;margin-bottom:16px;">💾 Save Profile</button>
+
+        <!-- Private Followers & Following (Visible ONLY to you) -->
+        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:12px;">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button id="tab-my-followers" class="sell-btn" style="flex:1;padding:6px;font-size:12px;background:#2d6a4f;">Followers (<span id="my-followers-cnt">0</span>)</button>
+            <button id="tab-my-following" class="sell-btn" style="flex:1;padding:6px;font-size:12px;background:#3a4440;">Following (<span id="my-following-cnt">0</span>)</button>
+          </div>
+          <div id="my-follow-list-box" style="font-size:13px;max-height:130px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications Modal -->
+    <div id="notif-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:98;align-items:center;justify-content:center;">
+      <div style="background:#181f1c;border:2px solid #ffd60a;border-radius:18px;padding:22px;width:min(390px,92vw);max-height:80vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:10px;margin-bottom:14px;">
+          <h3 style="color:#ffd60a;">🔔 Notifications</h3>
+          <button id="close-notif-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+        <div id="notif-list-box" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+        <button id="clear-notifs-btn" class="sell-btn" style="width:100%;background:#3a4440;font-size:12px;">Clear All Notifications</button>
+      </div>
+    </div>
+  `);
+
+  const profModal = document.getElementById('my-profile-modal');
+  const notifModal = document.getElementById('notif-modal');
+  let activeFollowTab = 'followers';
+
+  function renderMyProfileModal() {
+    const me = window.getActiveUsername();
+    const prof = window.ensureProfile(me);
+    document.getElementById('my-prof-header').textContent = `👤 ${me}'s Profile`;
+    document.getElementById('my-prof-status').value = prof.status || '';
+    document.getElementById('my-prof-about').value = prof.about || '';
+    document.getElementById('my-followers-cnt').textContent = prof.followers.length;
+    document.getElementById('my-following-cnt').textContent = prof.following.length;
+
+    const fBtn = document.getElementById('tab-my-followers');
+    const gBtn = document.getElementById('tab-my-following');
+    fBtn.style.background = activeFollowTab === 'followers' ? '#2d6a4f' : '#3a4440';
+    gBtn.style.background = activeFollowTab === 'following' ? '#2d6a4f' : '#3a4440';
+
+    const box = document.getElementById('my-follow-list-box');
+    const arr = activeFollowTab === 'followers' ? prof.followers : prof.following;
+    if (!arr.length) {
+      box.innerHTML = `<div style="opacity:0.65;text-align:center;padding:10px;">${activeFollowTab === 'followers' ? 'No followers yet.' : 'You are not following anyone yet.'}</div>`;
+    } else {
+      box.innerHTML = arr.map(u => `<div style="padding:6px 8px;background:rgba(0,0,0,0.35);border-radius:8px;margin-bottom:5px;">👤 <b>${u}</b></div>`).join('');
+    }
+  }
+
+  document.getElementById('tab-my-followers').onclick = () => { activeFollowTab = 'followers'; renderMyProfileModal(); };
+  document.getElementById('tab-my-following').onclick = () => { activeFollowTab = 'following'; renderMyProfileModal(); };
+
+  document.getElementById('save-my-prof-btn').onclick = () => {
+    const me = window.getActiveUsername();
+    const map = window.getAllProfiles();
+    window.ensureProfile(me);
+    map[me].status = document.getElementById('my-prof-status').value.trim() || '🟢 Online';
+    map[me].about = document.getElementById('my-prof-about').value.trim();
+    window.saveAllProfiles(map);
+    alert('Profile saved!');
+  };
+
+  const topProfBtn = document.getElementById('top-profile-btn');
+  if (topProfBtn) {
+    topProfBtn.onclick = () => {
+      if (!window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) {
+        alert('Guests cannot create a profile! Please log in or sign up first.');
+        const accBtn = document.getElementById('acc-trigger-btn');
+        if (accBtn) accBtn.click();
+        return;
+      }
+      renderMyProfileModal();
+      profModal.style.display = 'flex';
+    };
+  }
+  document.getElementById('close-my-prof-btn').onclick = () => { profModal.style.display = 'none'; };
+
+  function renderNotifModal() {
+    const me = window.getActiveUsername();
+    const map = window.getAllProfiles();
+    const prof = window.ensureProfile(me);
+    const box = document.getElementById('notif-list-box');
+
+    if (!prof.notifs.length) {
+      box.innerHTML = '<p style="opacity:0.65;font-size:13px;text-align:center;">No notifications yet.</p>';
+    } else {
+      box.innerHTML = prof.notifs.map(n => `
+        <div style="background:rgba(255,255,255,0.07);border-left:3px solid ${n.unread ? '#ffd60a' : '#555'};padding:9px 11px;border-radius:8px;font-size:13px;">
+          <div>🔔 ${n.text}</div>
+          <div style="font-size:11px;opacity:0.65;margin-top:2px;">${n.time || ''}</div>
+        </div>
+      `).join('');
+      // Mark all as read when opened
+      map[me].notifs.forEach(n => { n.unread = false; });
+      window.saveAllProfiles(map);
+      window.updateNotifBadge();
+    }
+  }
+
+  const topNotifBtn = document.getElementById('top-notif-btn');
+  if (topNotifBtn) {
+    topNotifBtn.onclick = () => {
+      if (!window.isPlayerLoggedIn || !window.isPlayerLoggedIn()) {
+        alert('Log in or create an account to view notifications!');
+        return;
+      }
+      renderNotifModal();
+      notifModal.style.display = 'flex';
+    };
+  }
+  document.getElementById('close-notif-btn').onclick = () => { notifModal.style.display = 'none'; };
+  document.getElementById('clear-notifs-btn').onclick = () => {
+    const me = window.getActiveUsername();
+    const map = window.getAllProfiles();
+    window.ensureProfile(me);
+    map[me].notifs = new Array();
+    window.saveAllProfiles(map);
+    renderNotifModal();
+  };
+})();
+</script>
+<!-- CHUNK 11C: PUBLIC DISCORD-STYLE PROFILE CARD & FOLLOW BUTTON -->
+<script>
+(function() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="public-profile-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:99;align-items:center;justify-content:center;">
+      <div style="background:#181f1c;border:2px solid #ffd60a;border-radius:18px;padding:22px;width:min(380px,92vw);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid rgba(255,255,255,0.15);padding-bottom:12px;margin-bottom:14px;">
+          <div>
+            <h3 id="pub-prof-name" style="font-size:18px;color:#fff;">👤 Player</h3>
+            <div id="pub-prof-status" style="font-size:12px;color:#7eef6d;margin-top:4px;">🟢 Online</div>
+          </div>
+          <button id="close-pub-prof-btn" class="sell-btn" style="background:#444;padding:4px 10px;font-size:12px;">✕</button>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:10px 12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;opacity:0.85;">Followers</span>
+          <b id="pub-prof-followers" style="font-size:16px;color:#ffd60a;">0</b>
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:0.5px;color:#ffd60a;margin-bottom:5px;">About Me</div>
+          <div id="pub-prof-about" style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:10px;font-size:13px;line-height:1.45;min-height:54px;"></div>
+        </div>
+
+        <button id="pub-prof-follow-btn" class="sell-btn" style="width:100%;padding:10px;font-size:14px;">+ Follow</button>
+      </div>
+    </div>
+  `);
+
+  const pubModal = document.getElementById('public-profile-modal');
+  let viewingTargetUser = '';
+
+  window.openPublicProfile = function(targetUser) {
+    if (!targetUser || targetUser.startsWith('Guest_')) return;
+    viewingTargetUser = targetUser;
+    const targetProf = window.ensureProfile(targetUser);
+    const me = window.getActiveUsername();
+    const isMe = targetUser === me;
+    const myProf = window.isPlayerLoggedIn() ? window.ensureProfile(me) : null;
+    const isFollowing = !!(myProf && myProf.following.includes(targetUser));
+
+    document.getElementById('pub-prof-name').textContent = `👤 ${targetUser}`;
+    document.getElementById('pub-prof-status').textContent = targetProf.status || '🟢 Online';
+    document.getElementById('pub-prof-followers').textContent = targetProf.followers.length.toLocaleString();
+    document.getElementById('pub-prof-about').textContent = targetProf.about || 'No bio set yet.';
+
+    const fBtn = document.getElementById('pub-prof-follow-btn');
+    if (isMe) {
+      fBtn.textContent = 'This is your public profile';
+      fBtn.disabled = true;
+      fBtn.style.background = '#3a4440';
+    } else {
+      fBtn.disabled = false;
+      fBtn.textContent = isFollowing ? '✓ Following (Click to Unfollow)' : '+ Follow';
+      fBtn.style.background = isFollowing ? '#2d6a4f' : '#b58300';
+    }
+
+    pubModal.style.display = 'flex';
+  };
+
+  document.getElementById('pub-prof-follow-btn').onclick = () => {
+    if (!viewingTargetUser) return;
+    if (window.toggleFollowUser(viewingTargetUser)) {
+      window.openPublicProfile(viewingTargetUser);
+    }
+  };
+  document.getElementById('close-pub-prof-btn').onclick = () => { pubModal.style.display = 'none'; };
+
+  // Inject "View Profile" buttons into Community cards, Visit Banner, and Browse Market cards
+  function attachProfileTriggers() {
+    // 1. Community Shop Cards
+    const commGrid = document.getElementById('community-shops-grid');
+    if (commGrid) {
+      commGrid.querySelectorAll('div').forEach(card => {
+        const titleEl = card.querySelector('div[style*="font-size:15px"]');
+        const visitBtn = card.querySelector('button');
+        if (titleEl && visitBtn && !card.querySelector('.prof-peek-btn')) {
+          const rawName = titleEl.textContent.replace('👤', '').replace('(You)', '').trim();
+          const pBtn = document.createElement('button');
+          pBtn.className = 'sell-btn prof-peek-btn';
+          pBtn.textContent = '👤 Profile';
+          pBtn.style.cssText = 'width:100%;padding:6px;font-size:12px;margin-top:6px;background:#3a4440;';
+          pBtn.onclick = () => window.openPublicProfile(rawName);
+          visitBtn.insertAdjacentElement('afterend', pBtn);
+        }
+      });
+    }
+
+    // 2. Visit Banner while touring a friend's shop
+    const vBanner = document.getElementById('visit-banner');
+    const vText = document.getElementById('visit-banner-text');
+    if (vBanner && vText && !document.getElementById('visit-prof-btn')) {
+      const vpBtn = document.createElement('button');
+      vpBtn.id = 'visit-prof-btn';
+      vpBtn.className = 'sell-btn';
+      vpBtn.textContent = '👤 Profile';
+      vpBtn.style.cssText = 'background:#2d6a4f;padding:5px 11px;font-size:12px;';
+      vpBtn.onclick = () => {
+        const owner = vText.textContent.replace('👀 Viewing ', '').replace("'s Shop", '').trim();
+        window.openPublicProfile(owner);
+      };
+      vText.insertAdjacentElement('afterend', vpBtn);
+    }
+
+    // 3. Browse Market Seller names
+    const browseGrid = document.getElementById('browse-listings-grid');
+    if (browseGrid) {
+      browseGrid.querySelectorAll('b').forEach(bEl => {
+        if (bEl.textContent.startsWith('👤 ') && !bEl.dataset.profBound) {
+          bEl.dataset.profBound = '1';
+          const sellerName = bEl.textContent.replace('👤 ', '').trim();
+          bEl.style.cursor = 'pointer';
+          bEl.style.textDecoration = 'underline';
+          bEl.title = 'Click to view profile';
+          bEl.onclick = () => window.openPublicProfile(sellerName);
+        }
+      });
+    }
+  }
+
+  // Watch for Community or Browse grids updating so Profile buttons always attach
+  const commGridEl = document.getElementById('community-shops-grid');
+  if (commGridEl) new MutationObserver(attachProfileTriggers).observe(commGridEl, { childList: true });
+  const browseGridEl = document.getElementById('browse-listings-grid');
+  if (browseGridEl) new MutationObserver(attachProfileTriggers).observe(browseGridEl, { childList: true });
+  attachProfileTriggers();
+})();
+</script>
+
 
