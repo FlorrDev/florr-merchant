@@ -1386,11 +1386,248 @@
   };
 })();
 </script>
+<!-- CHUNK 8B-1: DRAG-AND-DROP SHOP STICKER LAYER -->
+<script>
+(function() {
+  const STICKER_SAVE_KEY = 'florr_merchant_placed_stickers_v1';
+
+  window.stickerState = {
+    owned: new Array(),
+    placed: new Array()
+  };
+  try {
+    const saved = localStorage.getItem(STICKER_SAVE_KEY);
+    if (saved) window.stickerState = JSON.parse(saved);
+  } catch (e) {}
+
+  window.saveStickers = function() {
+    localStorage.setItem(STICKER_SAVE_KEY, JSON.stringify(window.stickerState));
+  };
+
+  window.stickerEditMode = false;
+
+  const stickerLayer = document.createElement('div');
+  stickerLayer.id = 'shop-sticker-layer';
+  stickerLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:20;';
+  document.body.appendChild(stickerLayer);
+
+  window.renderPlacedStickers = function() {
+    stickerLayer.innerHTML = '';
+    const header = document.querySelector('header');
+    const onMainShop = header && header.style.display !== 'none';
+    stickerLayer.style.display = onMainShop ? 'block' : 'none';
+
+    window.stickerState.placed.forEach((st, idx) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = `
+        position: absolute;
+        left: ${st.x}px;
+        top: ${st.y}px;
+        width: ${st.size || 74}px;
+        height: ${st.size || 74}px;
+        pointer-events: auto;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+        border: ${window.stickerEditMode ? '2px dashed #ffd60a' : 'none'};
+        border-radius: 10px;
+      `;
+      wrap.innerHTML = `<img src="${st.img}" draggable="false" style="width:100%;height:100%;object-fit:contain;pointer-events:none;" />`;
+
+      if (window.stickerEditMode) {
+        const del = document.createElement('button');
+        del.textContent = '✕';
+        del.style.cssText = 'position:absolute;top:-10px;right:-10px;background:#9b2226;color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:11px;font-weight:bold;cursor:pointer;';
+        del.onclick = e => {
+          e.stopPropagation();
+          window.stickerState.placed.splice(idx, 1);
+          window.saveStickers();
+          window.renderPlacedStickers();
+        };
+        wrap.appendChild(del);
+      }
+
+      let dragging = false, offX = 0, offY = 0;
+      const startDrag = (cx, cy) => { dragging = true; offX = cx - st.x; offY = cy - st.y; wrap.style.cursor = 'grabbing'; };
+      const moveDrag = (cx, cy) => {
+        if (!dragging) return;
+        st.x = Math.max(0, Math.min(window.innerWidth - 40, cx - offX));
+        st.y = Math.max(0, Math.min(window.innerHeight - 40, cy - offY));
+        wrap.style.left = st.x + 'px';
+        wrap.style.top = st.y + 'px';
+      };
+      const endDrag = () => { if (dragging) { dragging = false; wrap.style.cursor = 'grab'; window.saveStickers(); } };
+
+      wrap.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', endDrag);
+
+      wrap.addEventListener('touchstart', e => { const t = e.touches.item(0); if (t) startDrag(t.clientX, t.clientY); });
+      window.addEventListener('touchmove', e => { const t = e.touches.item(0); if (t) moveDrag(t.clientX, t.clientY); });
+      window.addEventListener('touchend', endDrag);
+
+      stickerLayer.appendChild(wrap);
+    });
+  };
+  window.renderPlacedStickers();
+
+  const hdr = document.querySelector('header');
+  if (hdr) {
+    new MutationObserver(window.renderPlacedStickers).observe(hdr, { attributes: true, attributeFilter: new Array('style') });
+  }
+})();
+</script>
 
   document.getElementById('close-customize-btn').onclick = () => {
     custPage.style.display = 'none';
     if (header) header.style.display = 'flex';
     if (main) main.style.display = 'grid';
+  };
+})();
+</script>
+<!-- CHUNK 8B-2: "★ MORE" STICKER STORE & 500 STAR UPLOAD -->
+<script>
+(function() {
+  const custPage = document.getElementById('player-customize-page');
+  const closeCustBtn = document.getElementById('close-customize-btn');
+  if (!custPage || !closeCustBtn) return;
+
+  // 1. Add "★ More" Star Button inside Customize header
+  const moreBtn = document.createElement('button');
+  moreBtn.id = 'cust-more-star-btn';
+  moreBtn.className = 'sell-btn';
+  moreBtn.style.cssText = 'background:rgba(255,214,10,0.18);border:1px solid #ffd60a;color:#ffd60a;';
+  moreBtn.textContent = '★ More';
+  closeCustBtn.parentElement.insertBefore(moreBtn, closeCustBtn);
+
+  // 2. Wrap Themes section & build Stickers ("★ More") section
+  const custInner = custPage.firstElementChild;
+  const themesSection = document.createElement('div');
+  themesSection.id = 'cust-themes-section';
+  while (custInner.children.length > 1) {
+    themesSection.appendChild(custInner.children.item(1));
+  }
+  custInner.appendChild(themesSection);
+
+  const stickersSection = document.createElement('div');
+  stickersSection.id = 'cust-stickers-section';
+  stickersSection.style.display = 'none';
+  stickersSection.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+      <h3 style="color:#ffd60a;font-size:15px;">🎀 Shop Stickers & Decorations</h3>
+      <div style="display:flex;gap:8px;">
+        <button id="toggle-sticker-edit-btn" class="sell-btn" style="background:#2d6a4f;font-size:12px;">✏️ Arrange / Remove Stickers</button>
+        <button id="back-to-cust-themes" class="sell-btn" style="background:#3a4440;font-size:12px;">← Back to Themes</button>
+      </div>
+    </div>
+
+    <div id="player-stickers-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px;"></div>
+
+    <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:16px;">
+      <h3 style="font-size:14px;color:#ffd60a;margin-bottom:6px;">✨ Upload & Place Your Own Custom Sticker (500⭐)</h3>
+      <p style="font-size:12px;opacity:0.8;margin-bottom:10px;">Upload any image and drag it anywhere on your shop screen!</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="player-sticker-file" type="file" accept="image/*" style="flex:1;padding:8px;border-radius:8px;border:1px solid #555;background:#101412;color:#fff;" />
+        <button id="buy-custom-sticker-btn" class="sell-btn" style="background:#7b2cbf;">Pay 500⭐ & Place</button>
+      </div>
+    </div>
+  `;
+  custInner.appendChild(stickersSection);
+
+  function renderPlayerStickers() {
+    document.getElementById('cust-star-count').textContent = stars.toLocaleString();
+    const grid = document.getElementById('player-stickers-grid');
+    grid.innerHTML = '';
+
+    const list = (window.adminData && window.adminData.stickers) ? window.adminData.stickers : new Array();
+    if (!list.length) {
+      grid.innerHTML = '<p style="opacity:0.65;font-size:13px;grid-column:1/-1;">No shop stickers added yet—upload your own below!</p>';
+      return;
+    }
+
+    list.forEach(st => {
+      const owned = st.price === 0 || window.stickerState.owned.includes(st.id);
+      const label = owned ? '+ Place on Shop' : 'Buy (' + st.price + '⭐)';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'background:rgba(0,0,0,0.45);border:2px solid rgba(255,255,255,0.2);border-radius:12px;padding:10px;text-align:center;';
+      card.innerHTML = `
+        <img src="${st.img}" style="width:60px;height:60px;object-fit:contain;margin-bottom:6px;" />
+        <div style="font-weight:bold;font-size:13px;margin-bottom:6px;">${st.name}</div>
+        <button class="sell-btn" style="width:100%;padding:6px;font-size:12px;${owned ? 'background:#2d6a4f;' : ''}" ${!owned && stars < st.price ? 'disabled' : ''}>${label}</button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (!owned) {
+          if (stars < st.price) return;
+          stars -= st.price;
+          window.stickerState.owned.push(st.id);
+          renderCustomers();
+        }
+        window.stickerState.placed.push({
+          uid: 'p_' + Date.now() + Math.random(),
+          name: st.name,
+          img: st.img,
+          x: 130 + Math.floor(Math.random() * 160),
+          y: 130 + Math.floor(Math.random() * 120),
+          size: 74
+        });
+        window.saveStickers();
+        renderPlayerStickers();
+        alert(`"${st.name}" placed on your shop! Drag it anywhere you want.`);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  let pendingCustom = '';
+  document.getElementById('player-sticker-file').addEventListener('change', e => {
+    const f = e.target.files.item(0);
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { pendingCustom = ev.target.result; };
+    r.readAsDataURL(f);
+  });
+
+  document.getElementById('buy-custom-sticker-btn').onclick = () => {
+    if (stars < 500) { alert('You need 500 Stars to upload a custom sticker!'); return; }
+    if (!pendingCustom) { alert('Pick an image file first!'); return; }
+    stars -= 500;
+    window.stickerState.placed.push({
+      uid: 'c_' + Date.now(),
+      name: 'Custom Sticker',
+      img: pendingCustom,
+      x: 150,
+      y: 150,
+      size: 78
+    });
+    pendingCustom = '';
+    document.getElementById('player-sticker-file').value = '';
+    window.saveStickers();
+    renderCustomers();
+    renderPlayerStickers();
+    alert('Custom sticker placed! Go back to your shop and drag it anywhere.');
+  };
+
+  moreBtn.onclick = () => {
+    themesSection.style.display = 'none';
+    stickersSection.style.display = 'block';
+    renderPlayerStickers();
+  };
+
+  document.getElementById('back-to-cust-themes').onclick = () => {
+    stickersSection.style.display = 'none';
+    themesSection.style.display = 'block';
+  };
+
+  document.getElementById('toggle-sticker-edit-btn').onclick = () => {
+    window.stickerEditMode = !window.stickerEditMode;
+    custPage.style.display = 'none';
+    document.querySelector('header').style.display = 'flex';
+    document.querySelector('.main').style.display = 'grid';
+    window.renderPlacedStickers();
+    if (window.stickerEditMode) {
+      alert('Edit Mode ON: Drag stickers anywhere or click ✕ to remove them. Open Customize → ★ More again to turn Edit Mode off.');
+    }
   };
 })();
 </script>
